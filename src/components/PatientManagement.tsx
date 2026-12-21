@@ -1,49 +1,36 @@
 import { useState } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { 
-  Users, 
-  ArrowLeft,
-  UserCheck,
-  History
-} from "lucide-react";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
+import { Users, UserCheck } from "lucide-react";
 import PatientsManager from "@/components/patient/PatientsManager";
 import PatientHistory from "@/components/patient/PatientHistory";
 
 interface PatientManagementProps {
-  onBack?: () => void;
   selectedEventId?: string;
+  activeTab?: string;
+  onTabChange?: (value: string) => void;
 }
 
-const PatientManagement = ({ onBack, selectedEventId }: PatientManagementProps) => {
+const PatientManagement = ({ selectedEventId, activeTab: controlledActiveTab, onTabChange }: PatientManagementProps) => {
+  const [internalActiveTab, setInternalActiveTab] = useState("registry");
+  const activeTab = controlledActiveTab ?? internalActiveTab;
+  const handleTabChange = onTabChange ?? setInternalActiveTab;
+
   return (
-    <div className="min-h-screen bg-background">
-      <div className="container mx-auto px-4 py-8">
-        {/* Header */}
-        <div className="mb-8">
-          <div className="flex items-center justify-between mb-4">
-            <div className="flex items-center gap-3">
-              <div className="bg-gradient-primary p-2 rounded-lg">
-                <Users className="h-6 w-6 text-white" />
-              </div>
-              <div>
-                <h1 className="text-3xl font-bold text-foreground">Patient Management</h1>
-                <p className="text-muted-foreground">
-                  Manage patient records and medical information for your health fair
-                </p>
-              </div>
-            </div>
-            {onBack && (
-              <Button variant="outline" onClick={onBack} className="gap-2">
-                <ArrowLeft className="h-4 w-4" />
-                Back to Dashboard
-              </Button>
-            )}
+    <div className="bg-background">
+      <div className="w-full px-3 py-4 md:px-4">
+        <div className="mb-4 flex items-center gap-3">
+          <div className="bg-gradient-primary p-2 rounded-lg">
+            <Users className="h-5 w-5 text-white" />
+          </div>
+          <div>
+            <h1 className="text-2xl font-bold text-foreground">Patient Management</h1>
+            <p className="text-sm text-muted-foreground">
+              Manage patient records and medical information for your health fair
+            </p>
           </div>
         </div>
 
-        {/* Patient Management Content */}
         <Card className="shadow-card">
           <CardHeader>
             <div className="flex items-center gap-3">
@@ -57,23 +44,11 @@ const PatientManagement = ({ onBack, selectedEventId }: PatientManagementProps) 
             </div>
           </CardHeader>
           <CardContent>
-            <Tabs defaultValue="registry" className="w-full">
-              <TabsList className="grid w-full grid-cols-2">
-                <TabsTrigger value="registry" className="flex items-center gap-2">
-                  <UserCheck className="h-4 w-4" />
-                  Patient Registry
-                </TabsTrigger>
-                <TabsTrigger value="history" className="flex items-center gap-2">
-                  <History className="h-4 w-4" />
-                  Patient History
-                </TabsTrigger>
-              </TabsList>
-              
-              <TabsContent value="registry" className="mt-6">
+            <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full">
+              <TabsContent value="registry" className="mt-0">
                 <PatientsManager selectedEventId={selectedEventId} />
               </TabsContent>
-              
-              <TabsContent value="history" className="mt-6">
+              <TabsContent value="history" className="mt-0">
                 <PatientHistory selectedEventId={selectedEventId} />
               </TabsContent>
             </Tabs>

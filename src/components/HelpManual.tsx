@@ -1,15 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { ArrowLeft, BookOpen } from "lucide-react";
+import { BookOpen } from "lucide-react";
 
-interface HelpManualProps {
-  onBack: () => void;
-}
-
-const HelpManual: React.FC<HelpManualProps> = ({ onBack }) => {
+const HelpManual: React.FC = () => {
   const [markdownContent, setMarkdownContent] = useState<string>('');
   const [loading, setLoading] = useState(true);
 
@@ -42,41 +37,27 @@ const HelpManual: React.FC<HelpManualProps> = ({ onBack }) => {
   }
 
   return (
-    <div className="min-h-screen bg-background">
-      <div className="container mx-auto px-4 py-8">
-        {/* Header */}
-        <div className="flex items-center justify-between mb-8">
-          <div className="flex items-center gap-4">
-            <Button 
-              variant="outline" 
-              size="lg" 
-              onClick={onBack}
-              className="gap-2"
-            >
-              <ArrowLeft className="h-5 w-5" />
-              Back to Dashboard
-            </Button>
-            <div className="flex items-center gap-3">
-              <BookOpen className="h-8 w-8 text-primary" />
-              <div>
-                <h1 className="text-3xl font-bold text-foreground">Help Manual</h1>
-                <p className="text-muted-foreground mt-1">
-                  Complete guide to using HealthFair Pro
-                </p>
-              </div>
-            </div>
+    <div className="bg-background">
+      <div className="w-full px-3 py-4 md:px-4">
+        <div className="mb-4 flex items-center gap-3">
+          <BookOpen className="h-7 w-7 text-primary" />
+          <div>
+            <h1 className="text-2xl font-bold text-foreground">Help Manual</h1>
+            <p className="text-sm text-muted-foreground mt-1">
+              Complete guide to using HealthFair Pro
+            </p>
           </div>
         </div>
 
         {/* Content */}
         <Card className="max-w-none">
-          <CardContent className="p-8">
-            <div className="prose prose-lg max-w-none 
+          <CardContent className="p-4 md:p-5">
+            <div className="prose max-w-none
               prose-headings:text-foreground prose-headings:font-bold
-              prose-h1:text-4xl prose-h1:mb-8 prose-h1:mt-12 prose-h1:border-b prose-h1:border-border prose-h1:pb-4
-              prose-h2:text-2xl prose-h2:mb-6 prose-h2:mt-10 prose-h2:text-primary
-              prose-h3:text-xl prose-h3:mb-4 prose-h3:mt-8
-              prose-h4:text-lg prose-h4:mb-3 prose-h4:mt-6
+              prose-h1:text-3xl prose-h1:mb-5 prose-h1:mt-8 prose-h1:border-b prose-h1:border-border prose-h1:pb-3
+              prose-h2:text-2xl prose-h2:mb-4 prose-h2:mt-7 prose-h2:text-primary
+              prose-h3:text-xl prose-h3:mb-3 prose-h3:mt-6
+              prose-h4:text-lg prose-h4:mb-2 prose-h4:mt-5
               prose-p:text-muted-foreground prose-p:leading-relaxed prose-p:mb-4
               prose-strong:text-foreground prose-strong:font-semibold
               prose-a:text-primary prose-a:no-underline hover:prose-a:text-primary/80 hover:prose-a:underline

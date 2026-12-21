@@ -5,8 +5,8 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Calendar, MapPin, FileText, Download, Printer, Users, Activity, BarChart3, PieChart, ArrowLeft, Upload, Database, UserCheck, Filter, ShieldCheck } from "lucide-react";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
+import { Calendar, MapPin, FileText, Download, Printer, Users, Activity, BarChart3, PieChart, Upload, UserCheck, Filter } from "lucide-react";
 import AuditTrailTab from "@/components/reports/AuditTrailTab";
 import ServiceValueTab from "@/components/reports/ServiceValueTab";
 import { supabase } from "@/integrations/supabase/client";
@@ -22,7 +22,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { createRoot } from "react-dom/client";
 
 interface ReportsProps {
-  onBack: () => void;
+  activeTab?: string;
+  onTabChange?: (value: string) => void;
 }
 
 type Event = Tables<"events"> & {
@@ -102,7 +103,10 @@ const AGE_BANDS = [
   { label: "80+", min: 80, max: 200 },
 ];
 
-const Reports = ({ onBack }: ReportsProps) => {
+const Reports = ({ activeTab: controlledActiveTab, onTabChange }: ReportsProps) => {
+  const [internalActiveTab, setInternalActiveTab] = useState("location");
+  const activeTab = controlledActiveTab ?? internalActiveTab;
+  const handleTabChange = onTabChange ?? setInternalActiveTab;
   const [events, setEvents] = useState<Event[]>([]);
   const [locations, setLocations] = useState<Tables<"locations">[]>([]);
   const [services, setServices] = useState<Tables<"services">[]>([]);
@@ -1388,65 +1392,13 @@ const Reports = ({ onBack }: ReportsProps) => {
   };
 
   return (
-    <div className="container mx-auto py-8 px-4">
-      {/* Header */}
-      <div className="flex items-center justify-between mb-8">
-        <div className="flex items-center space-x-4">
-          <Button
-            variant="ghost"
-            onClick={onBack}
-            className="gap-2"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            Back to Dashboard
-          </Button>
-          <div>
-            <h1 className="text-3xl font-bold text-foreground">Reports</h1>
-            <p className="text-muted-foreground">Generate and export patient reports</p>
-          </div>
-        </div>
+    <div className="w-full px-3 py-4 md:px-4">
+      <div className="mb-4">
+        <h1 className="text-2xl font-bold text-foreground">Reports</h1>
+        <p className="text-sm text-muted-foreground">Generate and export patient reports</p>
       </div>
 
-      <Tabs defaultValue="location" className="space-y-6">
-        <TabsList className="flex w-full h-auto justify-start overflow-x-auto xl:grid xl:grid-cols-9">
-          <TabsTrigger value="location" className="gap-2">
-            <MapPin className="h-4 w-4" />
-            Location Reports
-          </TabsTrigger>
-          <TabsTrigger value="service" className="gap-2">
-            <Activity className="h-4 w-4" />
-            Service Reports
-          </TabsTrigger>
-          <TabsTrigger value="parish" className="gap-2">
-            <Users className="h-4 w-4" />
-            Parish Reports
-          </TabsTrigger>
-          <TabsTrigger value="demographics" className="gap-2">
-            <PieChart className="h-4 w-4" />
-            Demographics
-          </TabsTrigger>
-          <TabsTrigger value="location-summary" className="gap-2">
-            <BarChart3 className="h-4 w-4" />
-            Location Summary
-          </TabsTrigger>
-          <TabsTrigger value="registration" className="gap-2">
-            <UserCheck className="h-4 w-4" />
-            Registration Reports
-          </TabsTrigger>
-          <TabsTrigger value="import-export" className="gap-2">
-            <Database className="h-4 w-4" />
-            Import/Export
-          </TabsTrigger>
-          <TabsTrigger value="analytics" className="gap-2">
-            <BarChart3 className="h-4 w-4" />
-            Analytics
-          </TabsTrigger>
-          <TabsTrigger value="audit" className="gap-2">
-            <ShieldCheck className="h-4 w-4" />
-            Audit Trail
-          </TabsTrigger>
-        </TabsList>
-
+      <Tabs value={activeTab} onValueChange={handleTabChange} className="space-y-4">
         {/* Audit Trail */}
         <TabsContent value="audit">
           <AuditTrailTab />
@@ -1464,7 +1416,7 @@ const Reports = ({ onBack }: ReportsProps) => {
                 Generate reports for patients by health fair location and specific date
               </CardDescription>
             </CardHeader>
-            <CardContent className="space-y-6">
+            <CardContent className="space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label>Select Event</Label>
@@ -1564,7 +1516,7 @@ const Reports = ({ onBack }: ReportsProps) => {
                 View patient distribution across different services
               </CardDescription>
             </CardHeader>
-            <CardContent className="space-y-6">
+            <CardContent className="space-y-4">
               <div className="space-y-2">
                 <Label>Select Event</Label>
                 <Select value={selectedEvent} onValueChange={setSelectedEvent}>
@@ -1689,7 +1641,7 @@ const Reports = ({ onBack }: ReportsProps) => {
                 Analyze patient distribution by geographic location for specific health fair events
               </CardDescription>
             </CardHeader>
-            <CardContent className="space-y-6">
+            <CardContent className="space-y-4">
               <div className="space-y-2">
                 <Label>Select Event</Label>
                 <Select value={selectedEvent} onValueChange={setSelectedEvent}>
@@ -1803,7 +1755,7 @@ const Reports = ({ onBack }: ReportsProps) => {
                 View patient registration details and their selected services
               </CardDescription>
             </CardHeader>
-            <CardContent className="space-y-6">
+            <CardContent className="space-y-4">
               <div className="space-y-2">
                 <Label>Select Event</Label>
                 <Select value={selectedEvent} onValueChange={setSelectedEvent}>
@@ -1984,7 +1936,7 @@ const Reports = ({ onBack }: ReportsProps) => {
                 Patient breakdown by 10-year age bands and sex, filtered by event or location
               </CardDescription>
             </CardHeader>
-            <CardContent className="space-y-6">
+            <CardContent className="space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label>Scope</Label>
@@ -2136,7 +2088,7 @@ const Reports = ({ onBack }: ReportsProps) => {
                 Age demographics and health fair services summary across one or more selected events
               </CardDescription>
             </CardHeader>
-            <CardContent className="space-y-6">
+            <CardContent className="space-y-4">
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <Label>Select Events</Label>
@@ -2312,7 +2264,7 @@ const Reports = ({ onBack }: ReportsProps) => {
 
         {/* Import/Export Tab */}
         <TabsContent value="import-export">
-          <div className="grid gap-6">
+          <div className="grid gap-4">
             {/* Export Section */}
             <Card>
               <CardHeader>
@@ -2324,7 +2276,7 @@ const Reports = ({ onBack }: ReportsProps) => {
                   Download all patient information and related data
                 </CardDescription>
               </CardHeader>
-              <CardContent className="space-y-6">
+              <CardContent className="space-y-4">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-2">
                     <Label>Export Format</Label>
@@ -2398,7 +2350,7 @@ const Reports = ({ onBack }: ReportsProps) => {
                   Upload patient information from CSV or JSON files
                 </CardDescription>
               </CardHeader>
-              <CardContent className="space-y-6">
+              <CardContent className="space-y-4">
                 <div className="space-y-4">
                   <div className="space-y-2">
                     <Label>Select File</Label>
@@ -2460,7 +2412,7 @@ const Reports = ({ onBack }: ReportsProps) => {
 
         {/* Analytics Tab */}
         <TabsContent value="analytics">
-          <div className="grid gap-6">
+          <div className="grid gap-4">
             <ServiceValueTab />
             <Card>
               <CardHeader>

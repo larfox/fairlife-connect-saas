@@ -7,18 +7,13 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { Calendar, MapPin, Clock, Plus, Pencil, ArrowLeft, Users, Stethoscope, HeartHandshake, ChevronDown, ChevronRight, UserPlus, Activity, RotateCcw } from "lucide-react";
+import { Calendar, MapPin, Clock, Plus, Pencil, Users, Stethoscope, HeartHandshake, ChevronDown, ChevronRight, UserPlus, Activity, RotateCcw } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Tables } from "@/integrations/supabase/types";
 import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
 import { EventCard } from "./EventCard";
-
-interface EventsManagementProps {
-  onBack: () => void;
-}
 
 type Event = Tables<"events"> & {
   locations: { name: string; address: string | null } | null;
@@ -27,7 +22,7 @@ type Event = Tables<"events"> & {
   event_services?: (Tables<"event_services"> & { services: Tables<"services"> })[];
 };
 
-const EventsManagement = ({ onBack }: EventsManagementProps) => {
+const EventsManagement = () => {
   const [events, setEvents] = useState<Event[]>([]);
   const [openEvents, setOpenEvents] = useState<Event[]>([]);
   const [closedEvents, setClosedEvents] = useState<Event[]>([]);
@@ -460,21 +455,14 @@ const EventsManagement = ({ onBack }: EventsManagementProps) => {
   }
 
   return (
-    <div className="min-h-screen bg-background">
-      <div className="container mx-auto px-4 py-8">
-        {/* Header */}
-        <div className="flex items-center justify-between mb-8">
-          <div className="flex items-center gap-4">
-            <Button variant="ghost" onClick={onBack} className="gap-2">
-              <ArrowLeft className="h-4 w-4" />
-              Back to Dashboard
-            </Button>
-            <div>
-              <h1 className="text-3xl font-bold text-foreground">Events Management</h1>
-              <p className="text-muted-foreground mt-1">
-                Manage all your health fair events
-              </p>
-            </div>
+    <div className="bg-background">
+      <div className="w-full px-3 py-4 md:px-4">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-bold text-foreground">Events Management</h1>
+            <p className="text-sm text-muted-foreground mt-1">
+              Manage all your health fair events
+            </p>
           </div>
           <Dialog open={isCreateModalOpen} onOpenChange={setIsCreateModalOpen}>
             <DialogTrigger asChild>

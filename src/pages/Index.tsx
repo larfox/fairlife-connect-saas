@@ -132,11 +132,7 @@ const Index = () => {
   if (user) {
     return (
       <UserProvider user={user}>
-        <Header 
-          isAuthenticated={!!user}
-          onSignOut={handleSignOut}
-        />
-        <Dashboard user={user} />
+        <Dashboard user={user} onSignOut={handleSignOut} />
       </UserProvider>
     );
   }

@@ -1,17 +1,7 @@
 import { useState } from "react";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { 
-  MapPin, 
-  Stethoscope, 
-  Heart, 
-  Shield,
-  Building,
-  UserCheck,
-  ArrowLeft,
-  Users
-} from "lucide-react";
+import { MapPin, Stethoscope, Heart, Shield, Building, UserCheck, Users } from "lucide-react";
 import LocationsManager from "@/components/foundation/LocationsManager";
 import ServicesManager from "@/components/foundation/ServicesManager";
 import DoctorsManager from "@/components/foundation/DoctorsManager";
@@ -20,11 +10,14 @@ import StaffManager from "@/components/foundation/StaffManager";
 import RegistrationManager from "@/components/foundation/RegistrationManager";
 
 interface FoundationManagementProps {
-  onBack?: () => void;
+  activeTab?: string;
+  onTabChange?: (value: string) => void;
 }
 
-const FoundationManagement = ({ onBack }: FoundationManagementProps) => {
-  const [activeTab, setActiveTab] = useState("locations");
+const FoundationManagement = ({ activeTab: controlledActiveTab, onTabChange }: FoundationManagementProps) => {
+  const [internalActiveTab, setInternalActiveTab] = useState("locations");
+  const activeTab = controlledActiveTab ?? internalActiveTab;
+  const handleTabChange = onTabChange ?? setInternalActiveTab;
 
   const tabs = [
     {
@@ -79,53 +72,25 @@ const FoundationManagement = ({ onBack }: FoundationManagementProps) => {
   ];
 
   return (
-    <div className="min-h-screen bg-background">
-      <div className="container mx-auto px-4 py-8">
-        {/* Header */}
-        <div className="mb-8">
-          <div className="flex items-center justify-between mb-4">
-            <div className="flex items-center gap-3">
-              <div className="bg-gradient-primary p-2 rounded-lg">
-                <Building className="h-6 w-6 text-white" />
-              </div>
-              <div>
-                <h1 className="text-3xl font-bold text-foreground">Foundation Management</h1>
-                <p className="text-muted-foreground">
-                  Configure the core entities for your health fair system
-                </p>
-              </div>
-            </div>
-            {onBack && (
-              <Button variant="outline" onClick={onBack} className="gap-2">
-                <ArrowLeft className="h-4 w-4" />
-                Back to Dashboard
-              </Button>
-            )}
+    <div className="bg-background">
+      <div className="w-full px-3 py-4 md:px-4">
+        <div className="mb-4 flex items-center gap-3">
+          <div className="bg-gradient-primary p-2 rounded-lg">
+            <Building className="h-5 w-5 text-white" />
+          </div>
+          <div>
+            <h1 className="text-2xl font-bold text-foreground">Foundation Management</h1>
+            <p className="text-sm text-muted-foreground">
+              Configure the core entities for your health fair system
+            </p>
           </div>
         </div>
 
-        {/* Management Tabs */}
-        <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-          <TabsList className="flex w-full h-auto justify-start overflow-x-auto lg:grid lg:grid-cols-7 max-w-5xl mx-auto">
-            {tabs.map((tab) => {
-              const IconComponent = tab.icon;
-              return (
-                <TabsTrigger 
-                  key={tab.id} 
-                  value={tab.id} 
-                  className="flex items-center gap-2"
-                >
-                  <IconComponent className="h-4 w-4" />
-                  <span className="hidden sm:inline">{tab.label}</span>
-                </TabsTrigger>
-              );
-            })}
-          </TabsList>
-
+        <Tabs value={activeTab} onValueChange={handleTabChange} className="space-y-4">
           {tabs.map((tab) => {
             const Component = tab.component;
             return (
-              <TabsContent key={tab.id} value={tab.id} className="space-y-6">
+              <TabsContent key={tab.id} value={tab.id} className="mt-0 space-y-4">
                 <Card className="shadow-card">
                   <CardHeader>
                     <div className="flex items-center gap-3">

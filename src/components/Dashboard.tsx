@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback, type ReactNode } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -10,46 +10,48 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { 
-  Calendar, 
-  Users, 
-  MapPin, 
-  BarChart3, 
-  Plus, 
+import {
+  Calendar,
+  Users,
+  MapPin,
   Clock,
   CheckCircle2,
   AlertCircle,
-  TrendingUp,
-  Building,
-  UserCheck,
-  CalendarDays,
-  ClipboardList,
   Eye,
   X,
-  FileText,
-  HelpCircle
+  LogOut
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { useStaffPermissions } from "@/hooks/useStaffPermissions";
 import { User } from "@supabase/supabase-js";
-import { UserProvider } from "@/contexts/UserContext";
 import FoundationManagement from "@/components/FoundationManagement";
 import PatientManagement from "@/components/PatientManagement";
 import EventsManagement from "@/components/EventsManagement";
 import QueueManagement from "@/components/queue/QueueManagement";
 import Reports from "@/components/Reports";
 import HelpManual from "@/components/HelpManual";
+import AppSidebar, { type AppView, type QueueServiceLink } from "@/components/AppSidebar";
+import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
+import { DensityProvider } from "@/components/ui/density";
 
 
 interface DashboardProps {
   user: User;
   selectedEventId?: string;
+  onSignOut: () => void;
 }
 
-const Dashboard = ({ user, selectedEventId }: DashboardProps) => {
+const Dashboard = ({ user, selectedEventId, onSignOut }: DashboardProps) => {
   const [currentView, setCurrentView] = useState<"dashboard" | "foundation" | "patients" | "events" | "queue" | "reports" | "help">("dashboard");
   const [selectedEvent, setSelectedEvent] = useState<any>(null);
+  const [queueServices, setQueueServices] = useState<QueueServiceLink[]>([]);
+  const [activeSubTabs, setActiveSubTabs] = useState<Record<string, string>>({
+    foundation: "locations",
+    patients: "registry",
+    queue: "registration",
+    reports: "location",
+  });
   const [events, setEvents] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [dashboardStats, setDashboardStats] = useState({
@@ -232,127 +234,134 @@ const Dashboard = ({ user, selectedEventId }: DashboardProps) => {
 
   const handleEventSelect = (event: any) => {
     setSelectedEvent(event);
+    setQueueServices([]);
+    setActiveSubTabs((current) => ({ ...current, queue: "registration" }));
     setCurrentView("queue");
   };
 
+  const handleQueueServicesChange = useCallback((services: QueueServiceLink[]) => {
+    setQueueServices(services);
+  }, []);
+
+  const handleViewChange = (view: AppView) => {
+    if (view === "queue" && !selectedEvent) {
+      setCurrentView("dashboard");
+      if (events.length === 0) {
+        toast({
+          title: "No Open Events Available",
+          description: "Please create and open an event first before accessing the queue system.",
+          variant: "destructive",
+        });
+      } else {
+        window.setTimeout(() => {
+          document.getElementById("events-table")?.scrollIntoView({ behavior: "smooth", block: "start" });
+        }, 0);
+      }
+      return;
+    }
+    setCurrentView(view);
+  };
+
+  const handleSubTabChange = (value: string) => {
+    setActiveSubTabs((current) => ({ ...current, [currentView]: value }));
+  };
+
+  const viewTitles: Record<AppView, string> = {
+    dashboard: "Dashboard",
+    foundation: "Foundation Setup",
+    patients: "Patient Management",
+    events: "Events",
+    queue: "Queue System",
+    reports: "Reports",
+    help: "Help",
+  };
+
+  const renderWithShell = (content: ReactNode) => (
+    <SidebarProvider>
+      <DensityProvider>
+        <AppSidebar
+          currentView={currentView}
+          activeSubTab={activeSubTabs[currentView]}
+          isAdmin={permissions.isAdmin}
+          canManagePatients={permissions.isAdmin || (permissions.canAccessTab("prognosis") && permissions.canAccessTab("prescriptions"))}
+          queueServices={queueServices}
+          selectedEventName={selectedEvent?.name}
+          onViewChange={handleViewChange}
+          onSubTabChange={handleSubTabChange}
+        />
+        <SidebarInset className="min-w-0">
+          <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center gap-3 border-b bg-background/95 px-3 backdrop-blur md:px-4">
+            <SidebarTrigger className="h-9 w-9 shrink-0" />
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-semibold">{viewTitles[currentView]}</p>
+              {currentView === "queue" && selectedEvent && (
+                <p className="truncate text-xs text-muted-foreground">{selectedEvent.name}</p>
+              )}
+            </div>
+            <Button variant="outline" size="sm" onClick={onSignOut} className="shrink-0 gap-2">
+              <LogOut className="h-4 w-4" />
+              <span className="hidden sm:inline">Sign Out</span>
+            </Button>
+          </header>
+          <div className="min-w-0 flex-1">{content}</div>
+        </SidebarInset>
+      </DensityProvider>
+    </SidebarProvider>
+  );
+
   if (currentView === "foundation") {
-    return <FoundationManagement onBack={() => setCurrentView("dashboard")} />;
+    return renderWithShell(
+      <FoundationManagement activeTab={activeSubTabs.foundation} onTabChange={handleSubTabChange} />
+    );
   }
 
   if (currentView === "patients") {
-    return <PatientManagement onBack={() => setCurrentView("dashboard")} selectedEventId={selectedEventId} />;
-  }
-
-  if (currentView === "events") {
-    return <EventsManagement onBack={() => setCurrentView("dashboard")} />;
-  }
-
-  if (currentView === "reports") {
-    return <Reports onBack={() => setCurrentView("dashboard")} />;
-  }
-
-  if (currentView === "help") {
-    return <HelpManual onBack={() => setCurrentView("dashboard")} />;
-  }
-
-  if (currentView === "queue" && selectedEvent) {
-    return (
-      <QueueManagement 
-        selectedEvent={selectedEvent}
-        onBack={() => {
-          setSelectedEvent(null);
-          setCurrentView("dashboard");
-        }}
+    return renderWithShell(
+      <PatientManagement
+        selectedEventId={selectedEventId}
+        activeTab={activeSubTabs.patients}
+        onTabChange={handleSubTabChange}
       />
     );
   }
 
-  return (
-    <div className="min-h-screen bg-background">
-      <div className="container mx-auto px-4 py-8">
-        {/* Header */}
-        <div className="flex items-center justify-between mb-8">
-          <div>
-            <h1 className="text-3xl font-bold text-foreground">Dashboard</h1>
-            <p className="text-muted-foreground mt-1">
-              Welcome back! Here's what's happening with your health fairs.
-            </p>
-          </div>
-          <div className="flex items-center gap-3">
-            {permissions.isAdmin && (
-              <Button 
-                variant="outline" 
-                size="lg" 
-                onClick={() => setCurrentView("foundation")}
-                className="gap-2"
-              >
-                <Building className="h-5 w-5" />
-                Foundation Setup
-              </Button>
-            )}
-            {(permissions.isAdmin || (permissions.canAccessTab('prognosis') && permissions.canAccessTab('prescriptions'))) && (
-              <Button 
-                variant="outline" 
-                size="lg" 
-                onClick={() => setCurrentView("patients")}
-                className="gap-2"
-              >
-                <UserCheck className="h-5 w-5" />
-                Patient Management
-              </Button>
-            )}
-            <Button 
-              variant="outline" 
-              size="lg" 
-              onClick={() => setCurrentView("events")}
-              className="gap-2"
-            >
-              <CalendarDays className="h-5 w-5" />
-              Events
-            </Button>
-            <Button 
-              variant="outline" 
-              size="lg" 
-              onClick={() => setCurrentView("reports")}
-              className="gap-2"
-            >
-              <FileText className="h-5 w-5" />
-              Reports
-            </Button>
-            <Button 
-              variant="outline" 
-              size="lg" 
-              onClick={() => setCurrentView("help")}
-              className="gap-2"
-            >
-              <HelpCircle className="h-5 w-5" />
-              Help
-            </Button>
-            <Button 
-              size="lg" 
-              onClick={() => {
-                if (events.length === 0) {
-                  toast({
-                    title: "No Open Events Available",
-                    description: "Please create and open an event first before accessing the queue system.",
-                    variant: "destructive",
-                  });
-                } else {
-                  document.getElementById('events-table')?.scrollIntoView({ behavior: 'smooth' });
-                }
-              }}
-              className="gap-2"
-            >
-              <ClipboardList className="h-5 w-5" />
-              Queue System
-            </Button>
-          </div>
+  if (currentView === "events") {
+    return renderWithShell(<EventsManagement />);
+  }
+
+  if (currentView === "reports") {
+    return renderWithShell(<Reports activeTab={activeSubTabs.reports} onTabChange={handleSubTabChange} />);
+  }
+
+  if (currentView === "help") {
+    return renderWithShell(<HelpManual />);
+  }
+
+  if (currentView === "queue" && selectedEvent) {
+    return renderWithShell(
+      <QueueManagement
+        selectedEvent={selectedEvent}
+        activeTab={activeSubTabs.queue}
+        onTabChange={handleSubTabChange}
+        onServicesChange={handleQueueServicesChange}
+      />
+    );
+  }
+
+  return renderWithShell(
+    <div className="bg-background">
+      <div className="w-full px-3 py-4 md:px-4">
+        <div className="mb-4">
+          <h1 className="text-2xl font-bold text-foreground">Dashboard</h1>
+          <p className="text-sm text-muted-foreground mt-1">
+            Welcome back! Here's what's happening with your health fairs.
+          </p>
         </div>
 
         {/* Stats Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+        <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <Card className="shadow-card hover:shadow-medical transition-[var(--transition-smooth)]">
-            <CardContent className="p-6">
+            <CardContent className="p-4">
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-sm font-medium text-muted-foreground">
@@ -376,7 +385,7 @@ const Dashboard = ({ user, selectedEventId }: DashboardProps) => {
           </Card>
 
           <Card className="shadow-card hover:shadow-medical transition-[var(--transition-smooth)]">
-            <CardContent className="p-6">
+            <CardContent className="p-4">
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-sm font-medium text-muted-foreground">
@@ -400,7 +409,7 @@ const Dashboard = ({ user, selectedEventId }: DashboardProps) => {
           </Card>
 
           <Card className="shadow-card hover:shadow-medical transition-[var(--transition-smooth)]">
-            <CardContent className="p-6">
+            <CardContent className="p-4">
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-sm font-medium text-muted-foreground">
@@ -424,7 +433,7 @@ const Dashboard = ({ user, selectedEventId }: DashboardProps) => {
           </Card>
 
           <Card className="shadow-card hover:shadow-medical transition-[var(--transition-smooth)]">
-            <CardContent className="p-6">
+            <CardContent className="p-4">
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-sm font-medium text-muted-foreground">
