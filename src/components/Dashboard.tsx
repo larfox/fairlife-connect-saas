@@ -290,10 +290,10 @@ const Dashboard = ({ user, selectedEventId, onSignOut }: DashboardProps) => {
           onSubTabChange={handleSubTabChange}
         />
         <SidebarInset className="min-w-0">
-          <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center gap-3 border-b bg-background/95 px-3 backdrop-blur md:px-4">
+          <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center gap-3 border-b bg-card/95 px-3 shadow-sm backdrop-blur md:px-4">
             <SidebarTrigger className="h-9 w-9 shrink-0" />
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-semibold">{viewTitles[currentView]}</p>
+              <p className="truncate text-sm font-semibold text-primary">{viewTitles[currentView]}</p>
               {currentView === "queue" && selectedEvent && (
                 <p className="truncate text-xs text-muted-foreground">{selectedEvent.name}</p>
               )}

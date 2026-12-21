@@ -132,7 +132,7 @@ const AppSidebar = ({
       <SidebarHeader className="border-b border-sidebar-border p-3">
         <div className="flex h-10 items-center gap-2 overflow-hidden">
           <div className="shrink-0 rounded-lg bg-gradient-primary p-2">
-            <Heart className="h-5 w-5 text-white" />
+            <Heart className="h-5 w-5 text-primary-foreground" />
           </div>
           <div className="min-w-0 group-data-[collapsible=icon]:hidden">
             <p className="truncate text-sm font-bold text-sidebar-foreground">HealthFair Pro</p>

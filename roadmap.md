@@ -1,4 +1,6 @@
 # Roadmap
+- [x] Dark/light purple contrast across navigation, cards, fields, tabs, buttons, and tables
+- [x] Desktop/phone form contrast, dropdown, keyboard-focus, and overflow browser checks
 - [x] Vertical left navigation with nested section menus and mobile drawer
 - [x] Compact signed-in screens with denser cards, tables, and page spacing
 - [x] Automated navigation checks and public desktop/phone browser checks
