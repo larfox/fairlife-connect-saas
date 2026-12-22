@@ -6,6 +6,7 @@ import {
   Heart,
   HelpCircle,
   LayoutDashboard,
+  PenLine,
   UserCheck,
 } from "lucide-react";
 import {
@@ -26,7 +27,7 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 
-export type AppView = "dashboard" | "foundation" | "patients" | "events" | "queue" | "reports" | "help";
+export type AppView = "dashboard" | "foundation" | "patients" | "events" | "queue" | "reports" | "signing" | "help";
 
 export type QueueServiceLink = {
   id: string;
@@ -102,6 +103,7 @@ const AppSidebar = ({
     { id: "patients" as const, label: "Patient Management", icon: UserCheck, visible: canManagePatients },
     { id: "events" as const, label: "Events", icon: CalendarDays, visible: true },
     { id: "reports" as const, label: "Reports", icon: FileText, visible: true },
+    { id: "signing" as const, label: "Document Signing", icon: PenLine, visible: true },
     { id: "foundation" as const, label: "Foundation Setup", icon: Building, visible: isAdmin },
     { id: "help" as const, label: "Help", icon: HelpCircle, visible: true },
   ];

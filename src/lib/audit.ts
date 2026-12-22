@@ -9,7 +9,8 @@ export type AuditAction =
   | "screening_saved"
   | "service_status_changed"
   | "event_created"
-  | "event_updated";
+  | "event_updated"
+  | "document_signature_accepted";
 
 interface AuditEntry {
   action: AuditAction | string;
@@ -77,6 +78,7 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   service_status_changed: "Service status changed",
   event_created: "Event created",
   event_updated: "Event updated",
+  document_signature_accepted: "Document signature accepted",
 };
 
 export const auditActionLabel = (action: string) =>

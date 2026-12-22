@@ -45,6 +45,13 @@ describe("AppSidebar", () => {
     expect(onViewChange).toHaveBeenCalledWith("events");
   });
 
+  it("opens the document signing screen from the main menu", () => {
+    const { onViewChange } = renderSidebar();
+
+    fireEvent.click(screen.getByRole("button", { name: "Document Signing" }));
+    expect(onViewChange).toHaveBeenCalledWith("signing");
+  });
+
   it("keeps admin and patient management links behind their existing permissions", () => {
     const staffView = renderSidebar({ currentView: "reports", activeSubTab: "location" });
     expect(screen.queryByRole("button", { name: "Foundation Setup" })).not.toBeInTheDocument();

@@ -225,6 +225,61 @@ export type Database = {
         }
         Relationships: []
       }
+      document_signatures: {
+        Row: {
+          created_at: string
+          document_name: string
+          id: string
+          patient_id: string | null
+          recorded_by: string
+          signature_data: string
+          signed_for_date: string
+          signer_name: string
+          staff_id: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          document_name: string
+          id?: string
+          patient_id?: string | null
+          recorded_by: string
+          signature_data: string
+          signed_for_date?: string
+          signer_name: string
+          staff_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          document_name?: string
+          id?: string
+          patient_id?: string | null
+          recorded_by?: string
+          signature_data?: string
+          signed_for_date?: string
+          signer_name?: string
+          staff_id?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "document_signatures_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
+            referencedRelation: "patients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "document_signatures_staff_id_fkey"
+            columns: ["staff_id"]
+            isOneToOne: false
+            referencedRelation: "staff"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       ecg_results: {
         Row: {
           created_at: string

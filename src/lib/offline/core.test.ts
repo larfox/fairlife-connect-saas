@@ -50,6 +50,29 @@ describe("offline outbox", () => {
     expect(rows[0].id).toBe(id);
   });
 
+  it("replays an accepted document signature with its image and signer intact", async () => {
+    const payload = {
+      signer_name: "Ann Brown",
+      document_name: "Privacy Notice",
+      signed_for_date: "2026-12-22",
+      signature_data: "data:image/png;base64,c2lnbmF0dXJl",
+      recorded_by: "user-1",
+    };
+    const { body } = prepareInsertBody(JSON.stringify(payload));
+    await enqueue({ url: `${BASE}/document_signatures`, method: "POST", headers: hdr, body, table: "document_signatures" });
+
+    let replayed: any = null;
+    const result = await replayOutbox(async (_url, init) => {
+      replayed = JSON.parse(String(init.body));
+      return new Response(null, { status: 201 });
+    }, () => "Bearer new");
+
+    expect(result.sent).toBe(1);
+    expect(replayed).toMatchObject(payload);
+    expect(replayed.id).toMatch(/^[0-9a-f-]{36}$/);
+    expect(await listOutbox()).toHaveLength(0);
+  });
+
   it("shows offline-added and edited rows on cached screens", async () => {
     await enqueue({ url: `${BASE}/service_queue`, method: "POST", headers: hdr, body: '{"id":"q2","patient_visit_id":"v1","status":"waiting"}', table: "service_queue" });
     await enqueue({ url: `${BASE}/service_queue?id=eq.q1`, method: "PATCH", headers: hdr, body: '{"status":"completed"}', table: "service_queue" });

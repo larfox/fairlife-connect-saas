@@ -30,6 +30,7 @@ import PatientManagement from "@/components/PatientManagement";
 import EventsManagement from "@/components/EventsManagement";
 import QueueManagement from "@/components/queue/QueueManagement";
 import Reports from "@/components/Reports";
+import DocumentSigning from "@/components/DocumentSigning";
 import HelpManual from "@/components/HelpManual";
 import AppSidebar, { type AppView, type QueueServiceLink } from "@/components/AppSidebar";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
@@ -43,7 +44,7 @@ interface DashboardProps {
 }
 
 const Dashboard = ({ user, selectedEventId, onSignOut }: DashboardProps) => {
-  const [currentView, setCurrentView] = useState<"dashboard" | "foundation" | "patients" | "events" | "queue" | "reports" | "help">("dashboard");
+  const [currentView, setCurrentView] = useState<AppView>("dashboard");
   const [selectedEvent, setSelectedEvent] = useState<any>(null);
   const [queueServices, setQueueServices] = useState<QueueServiceLink[]>([]);
   const [activeSubTabs, setActiveSubTabs] = useState<Record<string, string>>({
@@ -273,6 +274,7 @@ const Dashboard = ({ user, selectedEventId, onSignOut }: DashboardProps) => {
     events: "Events",
     queue: "Queue System",
     reports: "Reports",
+    signing: "Document Signing",
     help: "Help",
   };
 
@@ -331,6 +333,10 @@ const Dashboard = ({ user, selectedEventId, onSignOut }: DashboardProps) => {
 
   if (currentView === "reports") {
     return renderWithShell(<Reports activeTab={activeSubTabs.reports} onTabChange={handleSubTabChange} />);
+  }
+
+  if (currentView === "signing") {
+    return renderWithShell(<DocumentSigning />);
   }
 
   if (currentView === "help") {

@@ -1,10 +1,13 @@
 # Roadmap
+- [x] Document Signing menu, protected records, signature Retry/Accept flow, audit logging, and offline replay
+- [x] Document Signing automated tests for validation, Retry/Accept, saved/typed names, navigation, and offline replay
+- [x] Document Signing desktop/phone browser flow with simulated sign-in and data; no live records changed
 - [x] Dark/light purple contrast across navigation, cards, fields, tabs, buttons, and tables
 - [x] Desktop/phone form contrast, dropdown, keyboard-focus, and overflow browser checks
 - [x] Vertical left navigation with nested section menus and mobile drawer
 - [x] Compact signed-in screens with denser cards, tables, and page spacing
 - [x] Automated navigation checks and public desktop/phone browser checks
-- [ ] Signed-in visual check at desktop, tablet, and phone widths — blocked: preview sign-in can't be automated for this external backend
+- [ ] Live-account visual check of the remaining signed-in screens at desktop, tablet, and phone widths — blocked: preview sign-in can't be automated for this external backend
 - [x] Layout fits phones, tablets, desktops (tabs scroll, dialogs fit screen)
 - [x] Installable app (manifest + icons)
 - [x] Offline app shell (published app)
