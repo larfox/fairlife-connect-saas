@@ -22,6 +22,9 @@ import {
   type ScreeningDraft,
 } from "@/lib/cardCapture";
 import AutocompletePatientSearch from "./AutocompletePatientSearch";
+import PatientDetailsModal from "./PatientDetailsModalWithPermissions";
+import OriginalCardDialog from "../patient/OriginalCardDialog";
+import type { CaptureSaveResult } from "@/lib/captureRegistration";
 import { PatientBasicInfoForm } from "./forms/PatientBasicInfoForm";
 import { PatientMedicalInfoForm } from "./forms/PatientMedicalInfoForm";
 import { ServiceSelectionForm } from "./forms/ServiceSelectionForm";
@@ -58,7 +61,8 @@ const CaptureDigitally = ({ selectedEvent, services, onRegistrationComplete, onB
   const [reading, setReading] = useState(false);
   const [readError, setReadError] = useState("");
   const [reviewNotes, setReviewNotes] = useState<string[]>([]);
-  const [savedResult, setSavedResult] = useState<{ queueNumber: number; imageSaved: boolean } | null>(null);
+  const [savedResult, setSavedResult] = useState<CaptureSaveResult | null>(null);
+  const [viewSavedPatient, setViewSavedPatient] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
   const registration = usePatientRegistration(selectedEvent, onRegistrationComplete);
@@ -241,13 +245,14 @@ const CaptureDigitally = ({ selectedEvent, services, onRegistrationComplete, onB
   const save = async () => {
     if (!cardFile) return;
     const result = await registration.saveCapturedCard({ existingPatient, screening, cardFile });
-    if (result) setSavedResult({ queueNumber: result.queueNumber, imageSaved: result.imageSaved });
+    if (result) setSavedResult(result);
   };
 
   const captureAnother = () => {
     setCardFile(null);
     setPatientKind("");
     setExistingPatient(null);
+    setViewSavedPatient(false);
     registration.resetCaptureForm();
     clearReview();
     if (fileInputRef.current) fileInputRef.current.value = "";
@@ -255,22 +260,41 @@ const CaptureDigitally = ({ selectedEvent, services, onRegistrationComplete, onB
 
   if (savedResult) {
     return (
-      <Card>
-        <CardContent className="flex flex-col items-center gap-4 py-10 text-center">
-          <CheckCircle2 className="h-12 w-12 text-secondary" />
-          <div>
-            <h2 className="text-2xl font-bold">Card registration saved</h2>
-            <p className="mt-2 text-muted-foreground">Queue number <strong className="text-foreground">{savedResult.queueNumber}</strong></p>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {savedResult.imageSaved ? "The original card is privately attached to this visit." : "The details were saved, but the original card could not be attached."}
-            </p>
-          </div>
-          <div className="flex flex-wrap justify-center gap-2">
-            <Button onClick={onBackToRegistration}>Back to Registration</Button>
-            <Button variant="outline" onClick={captureAnother}>Capture another card</Button>
-          </div>
-        </CardContent>
-      </Card>
+      <>
+        <Card>
+          <CardContent className="flex flex-col items-center gap-4 py-10 text-center">
+            <CheckCircle2 className="h-12 w-12 text-secondary" />
+            <div>
+              <h2 className="text-2xl font-bold">Card registration saved</h2>
+              <p className="mt-3 text-lg font-semibold">
+                {savedResult.patient.first_name} {savedResult.patient.last_name}
+              </p>
+              {savedResult.patient.patient_number && (
+                <p className="mt-1 text-sm text-muted-foreground">Patient number <strong className="text-foreground">{savedResult.patient.patient_number}</strong></p>
+              )}
+              <p className="mt-2 text-muted-foreground">Queue number <strong className="text-foreground">{savedResult.queueNumber}</strong></p>
+              <p className="mt-1 text-sm text-muted-foreground">Saved to <strong className="text-foreground">{selectedEvent.name}</strong></p>
+              <p className="mt-2 text-sm text-muted-foreground">
+                {savedResult.imageSaved ? "The original card is privately attached to this visit." : "The details were saved, but the original card could not be attached."}
+              </p>
+            </div>
+            <div className="flex flex-wrap justify-center gap-2">
+              <Button onClick={() => setViewSavedPatient(true)}>View patient record</Button>
+              {savedResult.cardImagePath && <OriginalCardDialog cardImagePath={savedResult.cardImagePath} />}
+              <Button variant="outline" onClick={onBackToRegistration}>Back to Registration</Button>
+              <Button variant="outline" onClick={captureAnother}>Capture another card</Button>
+            </div>
+          </CardContent>
+        </Card>
+        {viewSavedPatient && (
+          <PatientDetailsModal
+            patient={savedResult.patient}
+            eventId={selectedEvent.id}
+            isOpen={viewSavedPatient}
+            onClose={() => setViewSavedPatient(false)}
+          />
+        )}
+      </>
     );
   }
 

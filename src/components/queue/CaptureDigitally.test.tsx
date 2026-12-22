@@ -60,6 +60,19 @@ vi.mock("./AutocompletePatientSearch", () => ({
   ),
 }));
 
+vi.mock("./PatientDetailsModalWithPermissions", () => ({
+  default: ({ patient, isOpen, onClose }: any) => isOpen ? (
+    <div role="dialog" aria-label="Saved patient record">
+      <span>Saved patient id: {patient.id}</span>
+      <button type="button" onClick={onClose}>Close saved patient</button>
+    </div>
+  ) : null,
+}));
+
+vi.mock("../patient/OriginalCardDialog", () => ({
+  default: ({ cardImagePath }: any) => <button type="button">View original card: {cardImagePath}</button>,
+}));
+
 vi.mock("./forms/ServiceSelectionForm", () => ({
   ServiceSelectionForm: ({ selectedServices }: any) => <div>Selected services: {selectedServices.join(", ")}</div>,
 }));
@@ -109,7 +122,12 @@ describe("Capture Digitally", () => {
   beforeEach(() => {
     invokeMock.mockReset();
     saveMock.mockReset();
-    saveMock.mockResolvedValue({ queueNumber: 42, imageSaved: true });
+    saveMock.mockResolvedValue({
+      queueNumber: 42,
+      imageSaved: true,
+      cardImagePath: "event-id/visit-id/card.jpg",
+      patient: { id: "saved-patient-id", first_name: "Jonathan", last_name: "Brown", patient_number: "P001327" },
+    });
     Object.defineProperty(URL, "createObjectURL", { writable: true, value: () => "blob:card" });
     Object.defineProperty(URL, "revokeObjectURL", { writable: true, value: vi.fn() });
   });
@@ -131,6 +149,15 @@ describe("Capture Digitally", () => {
 
     await waitFor(() => expect(saveMock).toHaveBeenCalledWith(expect.objectContaining({ existingPatient: null, cardFile: file })));
     expect(await screen.findByText("42")).toBeInTheDocument();
+    expect(screen.getByText("Jonathan Brown")).toBeInTheDocument();
+    expect(screen.getByText("P001327")).toBeInTheDocument();
+    expect(screen.getByText("Test Event")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "View patient record" }));
+    expect(screen.getByRole("dialog", { name: "Saved patient record" })).toHaveTextContent("saved-patient-id");
+    fireEvent.click(screen.getByRole("button", { name: "Close saved patient" }));
+    expect(screen.getByRole("button", { name: "View original card: event-id/visit-id/card.jpg" })).toBeInTheDocument();
+
     fireEvent.click(screen.getByRole("button", { name: "Capture another card" }));
     expect(screen.getByLabelText("Take photo / choose image")).toBeInTheDocument();
   });

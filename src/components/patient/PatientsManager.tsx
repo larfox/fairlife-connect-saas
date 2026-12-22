@@ -15,6 +15,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { format } from "date-fns";
+import { patientMatchesSearch } from "@/lib/patientSearch";
 
 const patientSchema = z.object({
   first_name: z.string().min(1, "First name is required"),
@@ -271,13 +272,7 @@ const PatientsManager = ({ selectedEventId }: PatientsManagerProps) => {
     }
   };
 
-  const filteredPatients = patients.filter(
-    (patient) =>
-      patient.first_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      patient.last_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      patient.email?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      patient.phone?.includes(searchTerm)
-  );
+  const filteredPatients = patients.filter((patient) => patientMatchesSearch(patient, searchTerm));
 
   const resetForm = () => {
     form.reset({

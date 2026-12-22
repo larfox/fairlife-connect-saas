@@ -19,6 +19,14 @@ export interface CaptureSaveResult {
   queueNumber: number;
   imageSaved: boolean;
   isExistingPatient: boolean;
+  cardImagePath: string | null;
+  patient: {
+    id: string;
+    patient_number: string | null;
+    first_name: string;
+    last_name: string;
+    [key: string]: unknown;
+  };
 }
 
 const emptyToNull = (value: string) => value.trim() || null;
@@ -131,7 +139,7 @@ async function mergeServices(visitId: string, selectedServices: string[], knowYo
   }
 }
 
-async function saveOriginalCard(eventId: string, visitId: string, cardFile: File): Promise<boolean> {
+async function saveOriginalCard(eventId: string, visitId: string, cardFile: File): Promise<string | null> {
   try {
     const extension = cardFile.type === "image/png" ? "png" : cardFile.type === "image/webp" ? "webp" : "jpg";
     const path = `${eventId}/${visitId}/${crypto.randomUUID()}.${extension}`;
@@ -145,10 +153,10 @@ async function saveOriginalCard(eventId: string, visitId: string, cardFile: File
       .update({ card_image_path: path })
       .eq("id", visitId);
     if (visitError) throw visitError;
-    return true;
+    return path;
   } catch (error) {
     console.error("The registration was saved but the original card was not attached", error);
-    return false;
+    return null;
   }
 }
 
@@ -192,6 +200,7 @@ export async function saveCapturedRegistration({
   };
 
   let patientId = existingPatient?.id as string | undefined;
+  let patientNumber = (existingPatient?.patient_number || null) as string | null;
   if (patientId) {
     const { error } = await supabase.from("patients").update(patientPayload).eq("id", patientId);
     if (error) throw error;
@@ -199,10 +208,11 @@ export async function saveCapturedRegistration({
     const { data, error } = await supabase
       .from("patients")
       .insert({ ...patientPayload, event_id: selectedEvent.id })
-      .select("id")
+      .select("id, patient_number")
       .single();
     if (error) throw error;
     patientId = data.id;
+    patientNumber = data.patient_number;
   }
 
   const { data: currentVisit, error: visitLookupError } = await supabase
@@ -241,7 +251,8 @@ export async function saveCapturedRegistration({
 
   await saveScreening(visitId, screening);
   await mergeServices(visitId, selectedServices, knowYourNumbersServiceId);
-  const imageSaved = await saveOriginalCard(selectedEvent.id, visitId, cardFile);
+  const cardImagePath = await saveOriginalCard(selectedEvent.id, visitId, cardFile);
+  const imageSaved = Boolean(cardImagePath);
 
   await logAudit({
     action: "patient_card_captured",
@@ -263,5 +274,11 @@ export async function saveCapturedRegistration({
     queueNumber: queueNumber!,
     imageSaved,
     isExistingPatient: Boolean(existingPatient),
+    cardImagePath,
+    patient: {
+      ...patientPayload,
+      id: patientId,
+      patient_number: patientNumber,
+    },
   };
 }

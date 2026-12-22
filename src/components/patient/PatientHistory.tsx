@@ -23,6 +23,7 @@ import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { format } from "date-fns";
 import PatientHistoryModal from "./PatientHistoryModal";
+import { patientMatchesSearch } from "@/lib/patientSearch";
 
 interface Patient {
   id: string;
@@ -184,11 +185,7 @@ const PatientHistory = ({ selectedEventId }: PatientHistoryProps) => {
   };
 
   const filteredVisits = patientVisits.filter((visit) => {
-    const matchesSearch = 
-      visit.patient.first_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      visit.patient.last_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      visit.patient.email?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      visit.patient.phone?.includes(searchTerm) ||
+    const matchesSearch = patientMatchesSearch(visit.patient, searchTerm) ||
       visit.event.name.toLowerCase().includes(searchTerm.toLowerCase());
 
     const matchesLocation = selectedLocationId === "all" || visit.event.location_id === selectedLocationId;

@@ -8,6 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import PatientDetailsModal from "./PatientDetailsModalWithPermissions";
 import { PatientEditModal } from "./PatientEditModal";
+import { patientMatchesSearch, patientNameSearchVariants } from "@/lib/patientSearch";
 
 interface AutocompletePatientSearchProps {
   selectedEvent: any;
@@ -50,11 +51,15 @@ const AutocompletePatientSearch = ({ selectedEvent, onPatientSelect }: Autocompl
   const { toast } = useToast();
   const dropdownRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const selectedSearchTermRef = useRef("");
 
   // Debounced search
   useEffect(() => {
     const timeoutId = setTimeout(() => {
-      if (searchTerm.trim().length >= 2) {
+      if (searchTerm === selectedSearchTermRef.current) {
+        setSearchResults([]);
+        setShowDropdown(false);
+      } else if (searchTerm.trim().length >= 2) {
         handleSearch();
       } else {
         setSearchResults([]);
@@ -85,7 +90,8 @@ const AutocompletePatientSearch = ({ selectedEvent, onPatientSelect }: Autocompl
 
     setLoading(true);
     try {
-      const { data, error } = await supabase
+      const trimmedSearch = searchTerm.trim();
+      const baseQuery = () => supabase
         .from("patients")
         .select(`
           *,
@@ -104,22 +110,35 @@ const AutocompletePatientSearch = ({ selectedEvent, onPatientSelect }: Autocompl
             )
           )
         `)
-        .or(`first_name.ilike.%${searchTerm}%,last_name.ilike.%${searchTerm}%,patient_number.ilike.%${searchTerm}%,phone.ilike.%${searchTerm}%,email.ilike.%${searchTerm}%`)
         .order("last_name")
         .limit(10);
 
-      if (error) throw error;
+      const responses = await Promise.all([
+        baseQuery().or(`first_name.ilike.%${trimmedSearch}%,last_name.ilike.%${trimmedSearch}%,patient_number.ilike.%${trimmedSearch}%,phone.ilike.%${trimmedSearch}%,email.ilike.%${trimmedSearch}%`),
+        ...patientNameSearchVariants(trimmedSearch).map(({ firstName, lastName }) =>
+          baseQuery().ilike("first_name", `%${firstName}%`).ilike("last_name", `%${lastName}%`)
+        ),
+      ]);
 
-      const formattedResults = data?.map(patient => ({
-        ...patient,
-        patient_visits: patient.patient_visits.map((visit: any) => ({
-          ...visit,
-          event: visit.events
-        }))
-      })) || [];
+      const failedResponse = responses.find((response) => response.error);
+      if (failedResponse?.error) throw failedResponse.error;
+
+      const uniquePatients = [...new Map(
+        responses.flatMap((response) => response.data || []).map((patient) => [patient.id, patient])
+      ).values()];
+      const formattedResults = uniquePatients
+        .filter((patient) => patientMatchesSearch(patient, trimmedSearch))
+        .slice(0, 10)
+        .map(patient => ({
+          ...patient,
+          patient_visits: patient.patient_visits.map((visit: any) => ({
+            ...visit,
+            event: visit.events
+          }))
+        }));
 
       setSearchResults(formattedResults);
-      setShowDropdown(formattedResults.length > 0);
+      setShowDropdown(true);
       setHighlightedIndex(-1);
 
     } catch (error) {
@@ -163,7 +182,8 @@ const AutocompletePatientSearch = ({ selectedEvent, onPatientSelect }: Autocompl
   };
 
   const selectPatient = (patient: PatientRecord) => {
-    setSearchTerm(`${patient.first_name} ${patient.last_name} (${patient.patient_number})`);
+    selectedSearchTermRef.current = `${patient.first_name} ${patient.last_name} (${patient.patient_number})`;
+    setSearchTerm(selectedSearchTermRef.current);
     setShowDropdown(false);
     setHighlightedIndex(-1);
     // Notify parent component to populate form
@@ -252,7 +272,10 @@ const AutocompletePatientSearch = ({ selectedEvent, onPatientSelect }: Autocompl
                   ref={inputRef}
                   placeholder="Type patient name, number, phone, or email (min 2 characters)..."
                   value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
+                  onChange={(e) => {
+                    selectedSearchTermRef.current = "";
+                    setSearchTerm(e.target.value);
+                  }}
                   onKeyDown={handleKeyDown}
                   onFocus={() => {
                     if (searchResults.length > 0) {
