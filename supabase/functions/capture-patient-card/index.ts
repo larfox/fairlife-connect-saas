@@ -3,7 +3,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { GatewayError, streamResponse } from "npm:@lovable.dev/ai-gateway@0.3.8";
 import { z } from "npm:zod@3.23.8";
 import type {} from "../_shared/ai-gateway/models.d.ts";
-import { captureRequestSchema, cardExtractionSchema } from "./schema.ts";
+import { captureRequestSchema, cardExtractionSchema, normalizeCardExtraction } from "./schema.ts";
 
 const jsonHeaders = { ...corsHeaders, "Content-Type": "application/json" };
 
@@ -32,8 +32,11 @@ const nullableNumber = { type: ["number", "null"] };
 const extractionJsonSchema = {
   type: "object",
   additionalProperties: false,
-  required: ["patient", "screening", "checked_conditions", "checked_services", "uncertain_fields"],
+  required: ["registration_date", "gender_crossed_out", "pap_prostate_choice", "patient", "screening", "checked_conditions", "checked_services", "uncertain_fields"],
   properties: {
+    registration_date: nullableString,
+    gender_crossed_out: { type: "string", enum: ["male", "female", "both", "neither", "unclear"] },
+    pap_prostate_choice: { type: ["string", "null"], enum: ["pap", "prostate", "unclear", null] },
     patient: {
       type: "object",
       additionalProperties: false,
@@ -87,7 +90,7 @@ export async function extractCard(imageBase64: string, mimeType: string): Promis
       content: [
         {
           type: "input_text",
-          text: `Read this patient information card and return JSON only. Transcribe handwriting literally; do not invent missing details. Use null for blank or unreadable fields. Convert unambiguous dates to YYYY-MM-DD. Split full names into first and last names. Use only the supplied gender values. Include a condition or service only when its checkbox is visibly ticked; unchecked boxes are not diagnoses or requests. For height such as 5'10, set height_feet=5 and height_inches=10 and leave height_cm null. For weight in lb, set weight_lbs and leave weight_kg null. Split BP into systolic and diastolic. Put unclear field names in uncertain_fields. PAP Smear/Prostate is one ambiguous printed checkbox: return that label without choosing either service.`,
+          text: `Read this patient information card and return JSON only. Transcribe handwriting literally; do not invent missing details. Use null for blank or unreadable fields. Read registration_date ONLY from the top right corner. Read patient.date_of_birth ONLY beside D.O.B.; these dates are different and must never be substituted for each other. Convert unambiguous dates to YYYY-MM-DD; if day/month order is ambiguous, return null and flag the field. Read the Male/Female choices immediately below the registration date. A crossed-out word is EXCLUDED, not selected: Female crossed out means male; Male crossed out means female. Set gender_crossed_out to the excluded word, or both/neither/unclear as appropriate. If both, neither, or unclear, return null gender and flag gender for review. Split full names into first and last names. Use only the supplied gender values. Include a condition or service only when its checkbox is visibly ticked; unchecked boxes are not diagnoses or requests. For height such as 5'10, set height_feet=5 and height_inches=10 and leave height_cm null. For weight in lb, set weight_lbs and leave weight_kg null. Split BP into systolic and diastolic. Put unclear field names in uncertain_fields. The PAP Smear/Prostate entry has one option crossed out, meaning excluded. Set pap_prostate_choice to the remaining word (pap or prostate), unclear for ambiguous marks, or null if not requested. Include PAP Smear/Prostate in checked_services ONLY if the service checkbox is visibly selected; crossed-out wording alone is not a service request. For a requested service, male means Prostate and female means PAP smear. If the remaining service word conflicts with the patient's gender, flag pap_prostate_choice for review; do not silently resolve the conflict.`,
         },
         { type: "input_image", image_url: `data:${mimeType};base64,${imageBase64}`, detail: "high" },
       ],
@@ -152,7 +155,7 @@ export async function handleRequest(
       console.error("Card reader returned an invalid structure", parsedExtraction.error.flatten());
       return jsonResponse({ error: "The card could not be read reliably. Please retake the photo or enter the details manually." }, 422);
     }
-    return jsonResponse({ extraction: parsedExtraction.data });
+    return jsonResponse({ extraction: normalizeCardExtraction(parsedExtraction.data) });
   } catch (error) {
     if (error instanceof GatewayError) {
       console.error("Card reader gateway failure", { code: error.code, httpStatus: error.httpStatus, outcome: error.outcome, ids: error.ids });

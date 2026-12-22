@@ -4,6 +4,7 @@ import {
   extractionToPatientPatch,
   extractionToScreeningDraft,
   mapCardServices,
+  isCalendarDate,
   mergeConditionLists,
   mergeNonBlank,
   mergeScreeningDraft,
@@ -107,6 +108,40 @@ describe("patient card mapping", () => {
       unmatched: ["Emergency"],
       papProstateNeedsReview: true,
     });
+  });
+
+  it("keeps registration date separate from date of birth", () => {
+    const card = { ...sampleCard, registration_date: "2026-12-21" };
+    expect(extractionToPatientPatch(card).date_of_birth).toBe("1985-12-03");
+    expect(card.registration_date).toBe("2026-12-21");
+  });
+
+  it("validates calendar dates without timezone conversion", () => {
+    expect(isCalendarDate("2024-02-29")).toBe(true);
+    expect(isCalendarDate("2026-02-29")).toBe(false);
+    expect(isCalendarDate("2026-13-01")).toBe(false);
+    expect(isCalendarDate("12/03/1985")).toBe(false);
+    expect(isCalendarDate("")).toBe(false);
+  });
+
+  const genderServices = [{ id: "pap", name: "Paps Smears" }, { id: "prostate", name: "Prostate Screening" }];
+  it("chooses prostate for a requested male screening", () => {
+    expect(mapCardServices(["PAP Smear/Prostate"], genderServices, "male", "prostate").serviceIds).toEqual(["prostate"]);
+  });
+  it("chooses PAP smear for a requested female screening", () => {
+    expect(mapCardServices(["PAP Smear/Prostate"], genderServices, "female", "pap").serviceIds).toEqual(["pap"]);
+  });
+  it("does not request screening from crossed-out wording alone", () => {
+    expect(mapCardServices([], genderServices, "male", "prostate").serviceIds).toEqual([]);
+  });
+  it("requires review for unknown gender, conflicting marks, or unavailable screening", () => {
+    expect(mapCardServices(["PAP Smear/Prostate"], genderServices, "", "prostate").papProstateNeedsReview).toBe(true);
+    expect(mapCardServices(["PAP Smear/Prostate"], genderServices, "male", "pap").papProstateNeedsReview).toBe(true);
+    expect(mapCardServices(["PAP Smear/Prostate"], genderServices, "male", "unclear").papProstateNeedsReview).toBe(true);
+    expect(mapCardServices(["PAP Smear/Prostate"], [], "female").papProstateNeedsReview).toBe(true);
+  });
+  it("uses corrected gender after staff review of conflicting marks", () => {
+    expect(mapCardServices(["PAP Smear/Prostate"], genderServices, "female", null).serviceIds).toEqual(["pap"]);
   });
 
   it("adds only missing services and never duplicates existing queue entries", () => {

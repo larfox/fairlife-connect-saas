@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -16,6 +17,8 @@ import {
   extractionToPatientPatch,
   extractionToScreeningDraft,
   mapCardServices,
+  isCalendarDate,
+  localToday,
   mergeScreeningDraft,
   locationNameKey,
   type CardExtraction,
@@ -56,6 +59,9 @@ const CaptureDigitally = ({ selectedEvent, services, onRegistrationComplete, onB
   const [previewUrl, setPreviewUrl] = useState("");
   const [patientKind, setPatientKind] = useState<PatientKind | "">("");
   const [existingPatient, setExistingPatient] = useState<any | null>(null);
+  const [registrationDate, setRegistrationDate] = useState("");
+  const [papProstateReviewed, setPapProstateReviewed] = useState(false);
+  const managedServiceRef = useRef<string | null>(null);
   const [extraction, setExtraction] = useState<CardExtraction | null>(null);
   const [screening, setScreening] = useState<ScreeningDraft>(emptyScreeningDraft);
   const [reading, setReading] = useState(false);
@@ -87,6 +93,10 @@ const CaptureDigitally = ({ selectedEvent, services, onRegistrationComplete, onB
 
   const clearReview = () => {
     setExtraction(null);
+    setRegistrationDate("");
+    setPapProstateReviewed(false);
+    if (managedServiceRef.current) registration.replaceCapturedGenderService(managedServiceRef.current, null);
+    managedServiceRef.current = null;
     setScreening(emptyScreeningDraft);
     setReviewNotes([]);
     setReadError("");
@@ -121,6 +131,7 @@ const CaptureDigitally = ({ selectedEvent, services, onRegistrationComplete, onB
 
     const currentVisit = patient.patient_visits?.find((visit: any) => visit.event_id === selectedEvent.id);
     if (!currentVisit) return;
+    setRegistrationDate(currentVisit.visit_date || "");
     const { data, error } = await supabase
       .from("basic_screening")
       .select("*")
@@ -201,21 +212,23 @@ const CaptureDigitally = ({ selectedEvent, services, onRegistrationComplete, onB
       const location = await matchLocation(card);
       registration.applyCapturedCard(
         extractionToPatientPatch(card),
-        mapCardServices(card.checked_services, services).serviceIds,
+        mapCardServices(card.checked_services.filter((label) => label !== "PAP Smear/Prostate"), services).serviceIds,
         { parish_id: location.parishId, town_id: location.townId },
       );
       setScreening((current) => patientKind === "existing"
         ? mergeScreeningDraft(current, extractionToScreeningDraft(card))
         : extractionToScreeningDraft(card));
 
-      const serviceMapping = mapCardServices(card.checked_services, services);
+      const cardDate = card.registration_date || "";
+      const currentVisit = existingPatient?.patient_visits?.find((visit: any) => visit.event_id === selectedEvent.id);
+      setRegistrationDate(isCalendarDate(cardDate) ? cardDate : currentVisit?.visit_date || (patientKind === "new" ? localToday() : ""));
+      setPapProstateReviewed(false);
+      const serviceMapping = mapCardServices(card.checked_services, services, card.patient.gender, card.pap_prostate_choice);
       const notes = [...location.notes];
       if (serviceMapping.unmatched.length) {
         notes.push(`No service was selected automatically for: ${serviceMapping.unmatched.join(", ")}. Choose the appropriate service below if needed.`);
       }
-      if (serviceMapping.papProstateNeedsReview) {
-        notes.push("PAP Smear/Prostate was checked on the card. Choose Paps Smears or Prostate Screening below; the card does not distinguish them.");
-      }
+      if (!isCalendarDate(cardDate)) notes.push("The card's top-right registration date was blank or unclear. Check Registration date below; the existing visit date is kept, or today's date is used for a new patient.");
       if (card.uncertain_fields.length) {
         notes.push(`Check these handwritten or unclear fields against the image: ${card.uncertain_fields.join(", ")}.`);
       }
@@ -229,6 +242,18 @@ const CaptureDigitally = ({ selectedEvent, services, onRegistrationComplete, onB
       setReading(false);
     }
   };
+
+  const papProstateRequested = extraction?.checked_services.includes("PAP Smear/Prostate") || false;
+  const papMapping = mapCardServices(papProstateRequested ? ["PAP Smear/Prostate"] : [], services, registration.patientData.gender, papProstateReviewed ? null : extraction?.pap_prostate_choice);
+  const rawPapMapping = mapCardServices(papProstateRequested ? ["PAP Smear/Prostate"] : [], services, registration.patientData.gender, extraction?.pap_prostate_choice);
+
+  useEffect(() => {
+    const nextId = papMapping.serviceIds[0] || null;
+    if (managedServiceRef.current !== nextId) {
+      registration.replaceCapturedGenderService(managedServiceRef.current, nextId);
+      managedServiceRef.current = nextId;
+    }
+  }, [extraction, registration.patientData.gender, papProstateReviewed, services]);
 
   const updateScreening = (field: keyof ScreeningDraft, value: string) => {
     setScreening((current) => {
@@ -244,7 +269,15 @@ const CaptureDigitally = ({ selectedEvent, services, onRegistrationComplete, onB
 
   const save = async () => {
     if (!cardFile) return;
-    const result = await registration.saveCapturedCard({ existingPatient, screening, cardFile });
+    if (registrationDate && !isCalendarDate(registrationDate)) {
+      toast({ title: "Check registration date", description: "Enter a valid calendar date.", variant: "destructive" });
+      return;
+    }
+    if (papMapping.papProstateNeedsReview) {
+      toast({ title: "Review PAP smear/prostate", description: "Correct the gender and confirm conflicting card marks before saving.", variant: "destructive" });
+      return;
+    }
+    const result = await registration.saveCapturedCard({ existingPatient, screening, cardFile, registrationDate, papProstateRequested, papProstateChoice: extraction?.pap_prostate_choice, papProstateReviewed });
     if (result) setSavedResult(result);
   };
 
@@ -400,6 +433,11 @@ const CaptureDigitally = ({ selectedEvent, services, onRegistrationComplete, onB
           <Card>
             <CardHeader><CardTitle>Basic information</CardTitle><CardDescription>Correct any lifted details against the original image above.</CardDescription></CardHeader>
             <CardContent className="space-y-4">
+              <div className="max-w-sm space-y-2">
+                <Label htmlFor="capture-registration-date">Registration date</Label>
+                <Input id="capture-registration-date" type="date" value={registrationDate} onChange={(event) => setRegistrationDate(event.target.value)} />
+                <p className="text-xs text-muted-foreground">From the top-right corner of the card. Saved with this event's visit, not as date of birth. Leave blank to keep the existing visit date or use today's date for a new visit.</p>
+              </div>
               <PatientBasicInfoForm patientData={registration.patientData} parishes={parishes} onChange={registration.updatePatientData} />
               <PatientMedicalInfoForm patientData={registration.patientData} onChange={registration.updatePatientData} />
             </CardContent>
@@ -429,7 +467,23 @@ const CaptureDigitally = ({ selectedEvent, services, onRegistrationComplete, onB
 
           <Card>
             <CardHeader><CardTitle>Services</CardTitle><CardDescription>Know Your Numbers remains required. Existing services are kept; unchecked card boxes do not remove them.</CardDescription></CardHeader>
-            <CardContent>
+            <CardContent className="space-y-4">
+              {papProstateRequested && (
+                <Alert>
+                  <AlertTitle>PAP smear/prostate requested</AlertTitle>
+                  <AlertDescription>
+                    <p>Male patients: Prostate Screening. Female patients: Paps Smears. The selection follows the reviewed gender.</p>
+                    {rawPapMapping.papProstateNeedsReview && <div className="mt-2 space-y-2">
+                      <p>The gender, card marks, or available service needs review. Correct the gender and check the original card.</p>
+                      <div className="flex items-center gap-2">
+                        <Checkbox id="capture-pap-reviewed" checked={papProstateReviewed} onCheckedChange={(checked) => setPapProstateReviewed(checked === true)} />
+                        <Label htmlFor="capture-pap-reviewed">I reviewed the PAP smear/prostate choice against the patient's gender</Label>
+                      </div>
+                    </div>}
+                    {papMapping.papProstateNeedsReview && <p className="mt-2 font-medium">Resolve this choice before saving. Both services will not be selected automatically.</p>}
+                  </AlertDescription>
+                </Alert>
+              )}
               <ServiceSelectionForm
                 services={services}
                 selectedServices={registration.selectedServices}

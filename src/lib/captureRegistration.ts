@@ -1,6 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 import { logAudit } from "@/lib/audit";
-import { mergeNonBlank, type ScreeningDraft } from "@/lib/cardCapture";
+import { mergeNonBlank, isCalendarDate, mapCardServices, type ScreeningDraft } from "@/lib/cardCapture";
 import type { PatientData } from "@/hooks/usePatientRegistration";
 
 interface SaveCapturedRegistrationInput {
@@ -11,6 +11,10 @@ interface SaveCapturedRegistrationInput {
   existingPatient: any | null;
   screening: ScreeningDraft;
   cardFile: File;
+  registrationDate?: string;
+  papProstateRequested?: boolean;
+  papProstateChoice?: "pap" | "prostate" | "unclear" | null;
+  papProstateReviewed?: boolean;
 }
 
 export interface CaptureSaveResult {
@@ -168,12 +172,25 @@ export async function saveCapturedRegistration({
   existingPatient,
   screening,
   cardFile,
+  registrationDate,
+  papProstateRequested,
+  papProstateChoice,
+  papProstateReviewed,
 }: SaveCapturedRegistrationInput): Promise<CaptureSaveResult> {
   if (!navigator.onLine) throw new Error("Card reading and image upload need an internet connection. Your draft is still here; reconnect and try again.");
   if (!patientData.first_name.trim() || !patientData.last_name.trim()) {
     throw new Error("Enter at least the patient's first and last name.");
   }
   if (!cardFile) throw new Error("Choose the original card image before saving.");
+  if (registrationDate && !isCalendarDate(registrationDate)) throw new Error("Enter a valid registration date.");
+  if (papProstateRequested) {
+    const { data: services, error } = await supabase.from("services").select("id, name").eq("is_active", true);
+    if (error) throw error;
+    const mapping = mapCardServices(["PAP Smear/Prostate"], services || [], patientData.gender, papProstateReviewed ? null : papProstateChoice);
+    if (mapping.papProstateNeedsReview) throw new Error("Review the patient's gender and PAP smear/prostate choice before saving.");
+    const relatedIds = new Set((services || []).filter((service) => /pap|smear|prostate/i.test(service.name)).map((service) => service.id));
+    selectedServices = [...selectedServices.filter((id) => !relatedIds.has(id)), ...mapping.serviceIds];
+  }
   if (!existingPatient) await assertNoDuplicate(patientData);
 
   const townId = await resolveTownId(patientData);
@@ -217,7 +234,7 @@ export async function saveCapturedRegistration({
 
   const { data: currentVisit, error: visitLookupError } = await supabase
     .from("patient_visits")
-    .select("id, queue_number")
+    .select("id, queue_number, visit_date")
     .eq("patient_id", patientId)
     .eq("event_id", selectedEvent.id)
     .maybeSingle();
@@ -242,11 +259,17 @@ export async function saveCapturedRegistration({
         event_id: selectedEvent.id,
         queue_number: queueNumber,
         status: "checked_in",
+        ...(registrationDate ? { visit_date: registrationDate } : {}),
       })
       .select("id")
       .single();
     if (visitError) throw visitError;
     visitId = newVisit.id;
+  }
+
+  if (currentVisit && registrationDate) {
+    const { error } = await supabase.from("patient_visits").update({ visit_date: registrationDate }).eq("id", visitId).eq("event_id", selectedEvent.id);
+    if (error) throw error;
   }
 
   await saveScreening(visitId, screening);

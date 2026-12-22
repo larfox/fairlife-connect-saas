@@ -119,7 +119,7 @@ export const PatientBasicInfoForm = ({ patientData, parishes, onChange }: Patien
         <div className="space-y-2">
           <Label htmlFor="gender">Gender</Label>
           <Select value={patientData.gender} onValueChange={(value) => onChange('gender', value)}>
-            <SelectTrigger>
+            <SelectTrigger id="gender">
               <SelectValue placeholder="Select gender" />
             </SelectTrigger>
             <SelectContent>

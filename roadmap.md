@@ -1,4 +1,5 @@
 # Roadmap
+- [x] Card scan date/gender/PAP-prostate adjustments, reviewed visit-date saving, and regression/browser checks
 - [x] Full-name patient lookup in Registration, Patient Registry, and Patient History, with visible empty results
 - [x] Saved-capture patient details and direct patient-record/private-card actions with automated and browser checks
 - [x] Queue Management event/location switcher, prominent active-event banner, and event-safe registration reset

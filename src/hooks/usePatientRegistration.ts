@@ -670,6 +670,10 @@ export const usePatientRegistration = (selectedEvent: any, onRegistrationComplet
     existingPatient: any | null;
     screening: ScreeningDraft;
     cardFile: File;
+    registrationDate?: string;
+    papProstateRequested?: boolean;
+    papProstateChoice?: "pap" | "prostate" | "unclear" | null;
+    papProstateReviewed?: boolean;
   }): Promise<CaptureSaveResult | null> => {
     setLoading(true);
     try {
@@ -719,6 +723,10 @@ export const usePatientRegistration = (selectedEvent: any, onRegistrationComplet
     populateFromExistingPatient,
     applyCapturedCard,
     resetCaptureForm,
-    saveCapturedCard
+    saveCapturedCard,
+    replaceCapturedGenderService: (previousId: string | null, nextId: string | null) => setSelectedServices((current) => {
+      const kept = previousId ? current.filter((id) => id !== previousId) : current;
+      return nextId ? [...new Set([...kept, nextId])] : kept;
+    })
   };
 };

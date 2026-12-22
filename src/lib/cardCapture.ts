@@ -12,6 +12,9 @@ export const CARD_SERVICES = [
 ] as const;
 
 export interface CardExtraction {
+  registration_date?: string | null;
+  gender_crossed_out?: "male" | "female" | "both" | "neither" | "unclear";
+  pap_prostate_choice?: "pap" | "prostate" | "unclear" | null;
   patient: {
     first_name: string | null;
     last_name: string | null;
@@ -161,14 +164,18 @@ const serviceMatchers: Record<string, RegExp> = {
   HIV: /hiv/i,
 };
 
-export function mapCardServices(labels: string[], services: ServiceRecord[]) {
+export function mapCardServices(labels: string[], services: ServiceRecord[], gender?: string, choice?: CardExtraction["pap_prostate_choice"]) {
   const serviceIds = new Set<string>();
   const unmatched: string[] = [];
   let papProstateNeedsReview = false;
 
   labels.forEach((label) => {
     if (label === "PAP Smear/Prostate") {
-      papProstateNeedsReview = true;
+      const expected = gender === "male" ? "prostate" : gender === "female" ? "pap" : null;
+      const conflict = choice === "unclear" || (choice && choice !== expected);
+      const service = expected && !conflict && services.find((item) => expected === "prostate" ? /prostate/i.test(item.name) : /pap|smear/i.test(item.name));
+      if (service) serviceIds.add(service.id);
+      else papProstateNeedsReview = true;
       return;
     }
     const matcher = serviceMatchers[label];
@@ -178,4 +185,17 @@ export function mapCardServices(labels: string[], services: ServiceRecord[]) {
   });
 
   return { serviceIds: [...serviceIds], unmatched, papProstateNeedsReview };
+}
+
+export function isCalendarDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [year, month, day] = value.split("-").map(Number);
+  const date = new Date(0);
+  date.setUTCFullYear(year, month - 1, day);
+  return year > 0 && date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+}
+
+export function localToday(): string {
+  const date = new Date();
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }

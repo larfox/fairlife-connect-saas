@@ -46,6 +46,7 @@ vi.mock("@/hooks/usePatientRegistration", () => ({
         setPatientData((current) => ({ ...mergeNonBlank(current, patch), parish_id: location.parish_id || current.parish_id, town_id: location.town_id || current.town_id }));
         setSelectedServices((current) => [...new Set([...current, ...ids])]);
       },
+      replaceCapturedGenderService: (previousId: string | null, nextId: string | null) => setSelectedServices((current) => [...new Set([...current.filter((id) => id !== previousId), ...nextId ? [nextId] : []])]),
       resetCaptureForm: () => { setPatientData(initial); setSelectedServices(["kyn"]); },
       saveCapturedCard: saveMock,
     };
@@ -78,6 +79,8 @@ vi.mock("./forms/ServiceSelectionForm", () => ({
 }));
 
 const extraction: CardExtraction = {
+  registration_date: "2026-12-21",
+  pap_prostate_choice: null,
   patient: {
     first_name: "John", last_name: "Brown", date_of_birth: "1985-12-03", gender: "male",
     phone: "876-974-1412", email: "patient@hospital.com", parish_name: null, town_name: null,
@@ -103,7 +106,7 @@ const renderCapture = () => {
     <QueryClientProvider client={queryClient}>
       <CaptureDigitally
         selectedEvent={{ id: "event-id", name: "Test Event" }}
-        services={[service("kyn", "Know Your Numbers"), service("general", "General Consultation")]}
+        services={[service("kyn", "Know Your Numbers"), service("general", "General Consultation"), service("pap", "Paps Smears"), service("prostate", "Prostate Screening")]}
         onRegistrationComplete={vi.fn()}
         onBackToRegistration={vi.fn()}
       />
@@ -120,6 +123,8 @@ const chooseNewCard = () => {
 
 describe("Capture Digitally", () => {
   beforeEach(() => {
+    vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
+    Object.defineProperty(Element.prototype, "scrollIntoView", { writable: true, value: vi.fn() });
     invokeMock.mockReset();
     saveMock.mockReset();
     saveMock.mockResolvedValue({
@@ -143,11 +148,13 @@ describe("Capture Digitally", () => {
     expect(screen.getByDisplayValue("177.8")).toBeInTheDocument();
     expect(screen.getByText(/Nothing has been saved yet/)).toBeInTheDocument();
 
+    expect(screen.getByLabelText("Registration date")).toHaveValue("2026-12-21");
+    fireEvent.change(screen.getByLabelText("Registration date"), { target: { value: "2026-12-20" } });
     fireEvent.change(screen.getByLabelText("First Name *"), { target: { value: "Jonathan" } });
     expect(screen.getByDisplayValue("Jonathan")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Review & Save" }));
 
-    await waitFor(() => expect(saveMock).toHaveBeenCalledWith(expect.objectContaining({ existingPatient: null, cardFile: file })));
+    await waitFor(() => expect(saveMock).toHaveBeenCalledWith(expect.objectContaining({ existingPatient: null, cardFile: file, registrationDate: "2026-12-20" })));
     expect(await screen.findByText("42")).toBeInTheDocument();
     expect(screen.getByText("Jonathan Brown")).toBeInTheDocument();
     expect(screen.getByText("P001327")).toBeInTheDocument();
@@ -160,6 +167,24 @@ describe("Capture Digitally", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Capture another card" }));
     expect(screen.getByLabelText("Take photo / choose image")).toBeInTheDocument();
+  });
+
+  it("updates the requested screening when gender is corrected and conflicting marks are reviewed", async () => {
+    invokeMock.mockResolvedValue({ data: { extraction: { ...extraction, checked_services: ["PAP Smear/Prostate"], pap_prostate_choice: "prostate" } }, error: null });
+    renderCapture();
+    chooseNewCard();
+    fireEvent.click(screen.getByRole("button", { name: "Read card" }));
+    expect(await screen.findByText("Selected services: kyn, prostate")).toBeInTheDocument();
+    const gender = screen.getByRole("combobox", { name: "Gender" });
+    fireEvent.keyDown(gender, { key: "ArrowDown" });
+    fireEvent.keyDown(screen.getByRole("option", { name: /^Female$/ }), { key: "Enter" });
+    expect(await screen.findByText("Selected services: kyn")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Review & Save" }));
+    expect(saveMock).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByLabelText("I reviewed the PAP smear/prostate choice against the patient's gender"));
+    expect(await screen.findByText("Selected services: kyn, pap")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Review & Save" }));
+    await waitFor(() => expect(saveMock).toHaveBeenCalledWith(expect.objectContaining({ papProstateRequested: true, papProstateReviewed: true })));
   });
 
   it("keeps the image and patient choice available after a failed read so retry works", async () => {

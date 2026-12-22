@@ -17,6 +17,9 @@ const nullableString = z.union([z.string(), z.null()]);
 const nullableNumber = z.union([z.number().finite(), z.null()]);
 
 export const cardExtractionSchema = z.object({
+  registration_date: nullableString,
+  gender_crossed_out: z.enum(["male", "female", "both", "neither", "unclear"]),
+  pap_prostate_choice: z.union([z.enum(["pap", "prostate", "unclear"]), z.null()]),
   patient: z.object({
     first_name: nullableString,
     last_name: nullableString,
@@ -55,3 +58,21 @@ export const captureRequestSchema = z.object({
 }).strict();
 
 export type CardExtraction = z.infer<typeof cardExtractionSchema>;
+
+export function normalizeCardExtraction(card: CardExtraction): CardExtraction {
+  const result = { ...card, patient: { ...card.patient }, uncertain_fields: [...card.uncertain_fields] };
+  result.patient.gender = card.gender_crossed_out === "male" ? "female" : card.gender_crossed_out === "female" ? "male" : null;
+  if (!result.patient.gender) result.uncertain_fields.push("gender");
+  for (const field of ["registration_date", "date_of_birth"] as const) {
+    const value = field === "registration_date" ? result.registration_date : result.patient.date_of_birth;
+    const date = new Date(`${value}T00:00:00Z`);
+    const valid = value && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+    if (!valid) {
+      if (field === "registration_date") result.registration_date = null;
+      else result.patient.date_of_birth = null;
+      result.uncertain_fields.push(field);
+    }
+  }
+  result.uncertain_fields = [...new Set(result.uncertain_fields)];
+  return result;
+}

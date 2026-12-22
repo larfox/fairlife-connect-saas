@@ -1,9 +1,13 @@
 import { assertEquals } from "jsr:@std/assert@1.0.0";
+import { normalizeCardExtraction } from "./schema.ts";
 import { handleRequest } from "./index.ts";
 
 const validExtraction = {
+  registration_date: "2026-12-21",
+  gender_crossed_out: "female" as const,
+  pap_prostate_choice: null,
   patient: {
-    first_name: "John", last_name: "Brown", date_of_birth: "1985-12-03", gender: "male",
+    first_name: "John", last_name: "Brown", date_of_birth: "1985-12-03", gender: "male" as const,
     phone: null, email: null, parish_name: null, town_name: null,
     emergency_contact_name: null, emergency_contact_phone: null, medications: null,
   },
@@ -69,4 +73,28 @@ Deno.test("answers cross-origin preflight requests", async () => {
   const response = await handleRequest(new Request("https://example.test/capture-patient-card", { method: "OPTIONS" }));
   assertEquals(response.status, 200);
   assertEquals(response.headers.get("access-control-allow-origin"), "*");
+});
+
+Deno.test("crossed-out Male is excluded and leaves Female", () => {
+  assertEquals(normalizeCardExtraction({ ...validExtraction, gender_crossed_out: "male" }).patient.gender, "female");
+});
+Deno.test("crossed-out Female is excluded and leaves Male", () => {
+  assertEquals(normalizeCardExtraction(validExtraction).patient.gender, "male");
+});
+Deno.test("ambiguous gender marks require review", () => {
+  for (const mark of ["both", "neither", "unclear"] as const) {
+    const card = normalizeCardExtraction({ ...validExtraction, gender_crossed_out: mark });
+    assertEquals(card.patient.gender, null);
+    assertEquals(card.uncertain_fields.includes("gender"), true);
+  }
+});
+Deno.test("registration date and DOB are distinct and invalid dates are flagged", () => {
+  const card = normalizeCardExtraction(validExtraction);
+  assertEquals(card.registration_date, "2026-12-21");
+  assertEquals(card.patient.date_of_birth, "1985-12-03");
+  const invalid = normalizeCardExtraction({ ...validExtraction, registration_date: "2026-02-30", patient: { ...validExtraction.patient, date_of_birth: null } });
+  assertEquals(invalid.registration_date, null);
+  assertEquals(invalid.patient.date_of_birth, null);
+  assertEquals(invalid.uncertain_fields.includes("registration_date"), true);
+  assertEquals(invalid.uncertain_fields.includes("date_of_birth"), true);
 });
