@@ -52,6 +52,13 @@ const AutocompletePatientSearch = ({ selectedEvent, onPatientSelect }: Autocompl
   const dropdownRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const selectedSearchTermRef = useRef("");
+  const resultRefs = useRef<(HTMLDivElement | null)[]>([]);
+
+  useEffect(() => {
+    if (showDropdown && highlightedIndex >= 0) {
+      resultRefs.current[highlightedIndex]?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
+  }, [highlightedIndex, showDropdown]);
 
   // Debounced search
   useEffect(() => {
@@ -270,6 +277,7 @@ const AutocompletePatientSearch = ({ selectedEvent, onPatientSelect }: Autocompl
               <div className="relative flex-1">
                 <Input
                   ref={inputRef}
+                  aria-label="Search patients"
                   placeholder="Type patient name, number, phone, or email (min 2 characters)..."
                   value={searchTerm}
                   onChange={(e) => {
@@ -290,7 +298,12 @@ const AutocompletePatientSearch = ({ selectedEvent, onPatientSelect }: Autocompl
 
             {/* Dropdown Results */}
             {showDropdown && searchResults.length > 0 && (
-              <div className="absolute top-full left-0 right-0 mt-1 bg-white dark:bg-gray-800 border rounded-md shadow-lg z-[100] max-h-96 overflow-y-auto">
+              <div
+                role="region"
+                aria-label="Patient search results"
+                tabIndex={0}
+                className="mt-2 max-h-[min(24rem,60dvh)] overflow-y-auto rounded-md border bg-card shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
                 {searchResults.map((patient, index) => {
                   const currentEventVisit = patient.patient_visits.find(
                     visit => visit.event?.name === selectedEvent.name
@@ -299,16 +312,17 @@ const AutocompletePatientSearch = ({ selectedEvent, onPatientSelect }: Autocompl
                   return (
                     <div
                       key={patient.id}
-                      className={`p-4 border-b cursor-pointer transition-colors ${
+                      ref={(element) => { resultRefs.current[index] = element; }}
+                      className={`p-3 border-b last:border-b-0 cursor-pointer transition-colors ${
                         index === highlightedIndex 
                           ? 'bg-accent' 
                           : 'hover:bg-muted/50'
                       }`}
                       onClick={() => selectPatient(patient)}
                     >
-                      <div className="flex items-center justify-between">
-                        <div className="flex-1">
-                          <div className="flex items-center gap-2 mb-1">
+                      <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-2 mb-1">
                             <p className="font-medium">
                               {patient.first_name} {patient.last_name}
                             </p>
@@ -322,7 +336,7 @@ const AutocompletePatientSearch = ({ selectedEvent, onPatientSelect }: Autocompl
                             )}
                           </div>
                           
-                          <div className="text-sm text-muted-foreground">
+                          <div className="break-words text-sm text-muted-foreground">
                             {patient.phone && <span>📞 {patient.phone}</span>}
                             {patient.phone && patient.email && <span> • </span>}
                             {patient.email && <span>✉️ {patient.email}</span>}
@@ -331,7 +345,7 @@ const AutocompletePatientSearch = ({ selectedEvent, onPatientSelect }: Autocompl
                             )}
                           </div>
                           
-                          <div className="flex items-center gap-1 mt-1">
+                          <div className="flex flex-wrap items-center gap-1 mt-1">
                             <History className="h-3 w-3" />
                             <span className="text-xs text-muted-foreground">
                               {patient.patient_visits.length} visits
@@ -351,7 +365,18 @@ const AutocompletePatientSearch = ({ selectedEvent, onPatientSelect }: Autocompl
                           </div>
                         </div>
                         
-                        <div className="flex gap-1 ml-4">
+                        <div className="flex flex-wrap gap-2">
+                          <Button
+                            type="button"
+                            size="sm"
+                            aria-label={`Select patient ${patient.first_name} ${patient.last_name} (${patient.patient_number})`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              selectPatient(patient);
+                            }}
+                          >
+                            Select patient
+                          </Button>
                           <Button 
                             size="sm" 
                             variant="outline"
@@ -402,14 +427,14 @@ const AutocompletePatientSearch = ({ selectedEvent, onPatientSelect }: Autocompl
 
             {/* Loading state */}
             {loading && searchTerm.length >= 2 && (
-              <div className="absolute top-full left-0 right-0 mt-1 bg-background border rounded-md shadow-lg z-50 p-4 text-center text-muted-foreground">
+              <div role="status" className="mt-2 bg-card border rounded-md p-4 text-center text-muted-foreground">
                 Searching...
               </div>
             )}
 
             {/* No results state */}
             {!loading && searchTerm.length >= 2 && searchResults.length === 0 && showDropdown && (
-              <div className="absolute top-full left-0 right-0 mt-1 bg-background border rounded-md shadow-lg z-50 p-4 text-center text-muted-foreground">
+              <div role="status" className="mt-2 bg-card border rounded-md p-4 text-center text-muted-foreground">
                 No patients found matching "{searchTerm}"
               </div>
             )}

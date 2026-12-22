@@ -1,4 +1,5 @@
 # Roadmap
+- [x] Scrollable existing-patient suggestions and explicit selection; 52 tests and desktop/short-screen/phone browser checks passed using simulated patients
 - [x] Card scan date/gender/PAP-prostate adjustments, reviewed visit-date saving, and regression/browser checks
 - [x] Full-name patient lookup in Registration, Patient Registry, and Patient History, with visible empty results
 - [x] Saved-capture patient details and direct patient-record/private-card actions with automated and browser checks
