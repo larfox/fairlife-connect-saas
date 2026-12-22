@@ -25,6 +25,7 @@ import {
   type ScreeningDraft,
 } from "@/lib/cardCapture";
 import AutocompletePatientSearch from "./AutocompletePatientSearch";
+import CardCameraDialog from "./CardCameraDialog";
 import PatientDetailsModal from "./PatientDetailsModalWithPermissions";
 import OriginalCardDialog from "../patient/OriginalCardDialog";
 import type { CaptureSaveResult } from "@/lib/captureRegistration";
@@ -56,6 +57,7 @@ const screeningText = (value: unknown) => value === null || value === undefined 
 
 const CaptureDigitally = ({ selectedEvent, services, onRegistrationComplete, onBackToRegistration }: CaptureDigitallyProps) => {
   const [cardFile, setCardFile] = useState<File | null>(null);
+  const [cameraOpen, setCameraOpen] = useState(false);
   const [previewUrl, setPreviewUrl] = useState("");
   const [patientKind, setPatientKind] = useState<PatientKind | "">("");
   const [existingPatient, setExistingPatient] = useState<any | null>(null);
@@ -362,15 +364,14 @@ const CaptureDigitally = ({ selectedEvent, services, onRegistrationComplete, onB
             ref={fileInputRef}
             id="patient-card-image"
             type="file"
+            aria-label="Scan image file"
             accept="image/jpeg,image/png,image/webp"
-            capture="environment"
             className="sr-only"
-            onChange={(event) => chooseFile(event.target.files?.[0])}
+            onChange={(event) => { chooseFile(event.target.files?.[0]); event.target.value = ""; }}
           />
           <div className="flex flex-wrap gap-2">
-            <Button type="button" asChild>
-              <label htmlFor="patient-card-image" className="cursor-pointer"><Camera className="mr-2 h-4 w-4" />{cardFile ? "Retake or replace" : "Take photo / choose image"}</label>
-            </Button>
+            <Button type="button" onClick={() => setCameraOpen(true)}><Camera className="mr-2 h-4 w-4" />Use camera</Button>
+            <Button type="button" variant="outline" onClick={() => fileInputRef.current?.click()}><Upload className="mr-2 h-4 w-4" />Import scan</Button>
             {cardFile && <Badge variant="outline" className="px-3 py-2"><FileImage className="mr-1 h-4 w-4" />{cardFile.name}</Badge>}
           </div>
           {previewUrl && (
@@ -379,6 +380,11 @@ const CaptureDigitally = ({ selectedEvent, services, onRegistrationComplete, onB
             </div>
           )}
           <p className="text-xs text-muted-foreground">JPEG, PNG, or WebP up to 10 MB. Reading and saving the original image require an internet connection.</p>
+          {cameraOpen && <CardCameraDialog
+            onClose={() => setCameraOpen(false)}
+            onAccept={(file) => { chooseFile(file); setCameraOpen(false); }}
+            onImport={() => { setCameraOpen(false); fileInputRef.current?.click(); }}
+          />}
         </CardContent>
       </Card>
 

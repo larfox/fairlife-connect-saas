@@ -116,7 +116,7 @@ const renderCapture = () => {
 
 const chooseNewCard = () => {
   const file = new File(["image"], "card.jpg", { type: "image/jpeg" });
-  fireEvent.change(screen.getByLabelText("Take photo / choose image"), { target: { files: [file] } });
+  fireEvent.change(screen.getByLabelText("Scan image file"), { target: { files: [file] } });
   fireEvent.click(screen.getByLabelText(/New patient/));
   return file;
 };
@@ -135,6 +135,14 @@ describe("Capture Digitally", () => {
     });
     Object.defineProperty(URL, "createObjectURL", { writable: true, value: () => "blob:card" });
     Object.defineProperty(URL, "revokeObjectURL", { writable: true, value: vi.fn() });
+  });
+
+  it("offers camera and scan choices without opening either by default", () => {
+    renderCapture();
+    expect(screen.getByRole("button", { name: "Use camera" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Import scan" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Scan image file")).not.toHaveAttribute("capture");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
   it("reads a new patient card, allows corrections, saves, and can start another capture", async () => {
@@ -166,7 +174,7 @@ describe("Capture Digitally", () => {
     expect(screen.getByRole("button", { name: "View original card: event-id/visit-id/card.jpg" })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Capture another card" }));
-    expect(screen.getByLabelText("Take photo / choose image")).toBeInTheDocument();
+    expect(screen.getByLabelText("Scan image file")).toBeInTheDocument();
   });
 
   it("updates the requested screening when gender is corrected and conflicting marks are reviewed", async () => {
@@ -210,7 +218,7 @@ describe("Capture Digitally", () => {
     invokeMock.mockResolvedValue({ data: { extraction: blankNameCard }, error: null });
     renderCapture();
     const file = new File(["image"], "existing.jpg", { type: "image/jpeg" });
-    fireEvent.change(screen.getByLabelText("Take photo / choose image"), { target: { files: [file] } });
+    fireEvent.change(screen.getByLabelText("Scan image file"), { target: { files: [file] } });
     fireEvent.click(screen.getByLabelText(/Existing patient/));
     expect(screen.getByRole("button", { name: "Read card" })).toBeDisabled();
 
