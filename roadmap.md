@@ -1,4 +1,5 @@
 # Roadmap
+- [x] GitHub CI uses the current lockfile, requires tests/type checking/build and reports advisory lint/audit results; workflow validation, frozen-install dry run and all 60 tests passed
 - [x] Separate camera and scan choices, live preview with retake/accept; 60 automated tests and simulated camera/import checks at desktop, phone, and 961×719 passed
 - [x] Capture Digitally "Choose patient" window that always fits the screen; matches no longer close on outside press; 55 tests and wheel-only browser checks at 961x719, desktop and phone size passed (real finger scrolling not automated)
 - [x] Scrollable existing-patient suggestions and explicit selection; 52 tests and desktop/short-screen/phone browser checks passed using simulated patients
