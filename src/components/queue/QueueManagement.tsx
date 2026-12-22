@@ -1,6 +1,9 @@
 import { useState, useEffect } from "react";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
-import { User } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { CalendarDays, MapPin, User } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { useUser } from "@/contexts/UserContext";
@@ -11,13 +14,35 @@ import ServicePatientSearch from "./ServicePatientSearch";
 import { QueueRefreshContext } from "@/hooks/useQueueRefresh";
 
 interface QueueManagementProps {
-  selectedEvent: any;
+  selectedEvent: any | null;
+  events: any[];
+  eventsLoading?: boolean;
+  onEventChange: (event: any) => void;
+  onOpenEvents: () => void;
   activeTab?: string;
   onTabChange?: (value: string) => void;
   onServicesChange?: (services: { id: string; name: string }[]) => void;
 }
 
-const QueueManagement = ({ selectedEvent, activeTab: controlledActiveTab, onTabChange, onServicesChange }: QueueManagementProps) => {
+export const formatQueueEventDate = (date?: string) => {
+  if (!date) return "Date not set";
+  return new Date(`${date}T12:00:00`).toLocaleDateString(undefined, {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+  });
+};
+
+const QueueManagement = ({
+  selectedEvent,
+  events,
+  eventsLoading = false,
+  onEventChange,
+  onOpenEvents,
+  activeTab: controlledActiveTab,
+  onTabChange,
+  onServicesChange,
+}: QueueManagementProps) => {
   const { user: currentUser } = useUser();
   const [internalActiveTab, setInternalActiveTab] = useState("registration");
   const activeTab = controlledActiveTab ?? internalActiveTab;
@@ -57,11 +82,13 @@ const QueueManagement = ({ selectedEvent, activeTab: controlledActiveTab, onTabC
   }, [currentUser]);
 
   useEffect(() => {
-    if (selectedEvent) {
+    setQueueStats({ totalPatients: 0, waiting: 0, inProgress: 0, completed: 0 });
+    setServices([]);
+    if (selectedEvent?.id) {
       fetchQueueStats();
       fetchServices();
     }
-  }, [selectedEvent]);
+  }, [selectedEvent?.id]);
 
   // Update active tab when services are loaded to default to first service if coming from search
   useEffect(() => {
@@ -157,6 +184,7 @@ const QueueManagement = ({ selectedEvent, activeTab: controlledActiveTab, onTabC
   };
 
   const fetchQueueStats = async () => {
+    if (!selectedEvent?.id) return;
     try {
       // Get total patients in queue for this event
       const { data: visits, error: visitsError } = await supabase
@@ -204,62 +232,115 @@ const QueueManagement = ({ selectedEvent, activeTab: controlledActiveTab, onTabC
     fetchQueueStats();
   };
 
+  const selectEvent = (eventId: string) => {
+    const event = events.find((item) => item.id === eventId);
+    if (event && event.id !== selectedEvent?.id) onEventChange(event);
+  };
+
   return (
     <QueueRefreshContext.Provider value={{ refreshAllQueues }}>
       <div className="bg-background">
         <div className="w-full px-3 py-4 md:px-4">
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
             <div>
               <h1 className="text-2xl font-bold text-foreground">Queue Management</h1>
-              <p className="text-sm text-muted-foreground mt-1">
-                {selectedEvent?.name} - Queue System
-              </p>
+              <p className="mt-1 text-sm text-muted-foreground">Choose an event, then register patients and manage its queues.</p>
             </div>
             {currentUser && currentUserName && (
-              <div className="flex items-center gap-2 bg-card px-4 py-2 rounded-lg border">
+              <div className="flex items-center gap-2 rounded-lg border bg-card px-4 py-2">
                 <User className="h-4 w-4 text-muted-foreground" />
                 <span className="text-sm font-medium">{currentUserName}</span>
               </div>
             )}
           </div>
 
+          <div className="mb-3 space-y-2">
+            <Label htmlFor="queue-event-selector">Active event and location</Label>
+            <Select
+              value={selectedEvent?.id ?? ""}
+              onValueChange={selectEvent}
+              disabled={eventsLoading || events.length === 0}
+            >
+              <SelectTrigger id="queue-event-selector" aria-label="Active event and location" className="bg-card">
+                <SelectValue placeholder={eventsLoading ? "Loading open events…" : events.length ? "Select an event and location" : "No open events available"} />
+              </SelectTrigger>
+              <SelectContent className="max-w-[calc(100vw-2rem)]">
+                {events.map((event) => (
+                  <SelectItem key={event.id} value={event.id}>
+                    {event.name} — {event.locations?.name || "Location not set"} — {formatQueueEventDate(event.event_date)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
 
-          {/* Main Queue Interface */}
-          <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-            <TabsContent value="registration" className="mt-0 space-y-4">
-              <PatientRegistration 
-                selectedEvent={selectedEvent} 
-                onRegistrationComplete={fetchQueueStats}
-              />
-            </TabsContent>
+          {selectedEvent ? (
+            <>
+              <section aria-label="Current active event" aria-live="polite" className="mb-4 rounded-lg border border-primary/30 bg-primary/5 p-3">
+                <div className="flex items-start gap-3">
+                  <CalendarDays className="mt-1 h-5 w-5 shrink-0 text-primary" />
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-primary">Active event — registration and queues</p>
+                    <h2 className="mt-0.5 text-xl font-bold text-foreground">{selectedEvent.name}</h2>
+                    <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
+                      <span className="flex items-center gap-1.5">
+                        <MapPin className="h-4 w-4 text-primary" />
+                        {selectedEvent.locations?.name || "Location not set"}
+                      </span>
+                      <span>{formatQueueEventDate(selectedEvent.event_date)}</span>
+                    </div>
+                  </div>
+                </div>
+              </section>
 
-            <TabsContent value="capture" className="mt-0 space-y-4">
-              <CaptureDigitally
-                selectedEvent={selectedEvent}
-                services={services}
-                onRegistrationComplete={fetchQueueStats}
-                onBackToRegistration={() => setActiveTab("registration")}
-              />
-            </TabsContent>
+              <Tabs key={selectedEvent.id} value={activeTab} onValueChange={setActiveTab} className="w-full">
+                <TabsContent value="registration" className="mt-0 space-y-4">
+                  <PatientRegistration
+                    selectedEvent={selectedEvent}
+                    onRegistrationComplete={fetchQueueStats}
+                  />
+                </TabsContent>
 
-            {services.map((service) => (
-              <TabsContent key={service.id} value={`search-${service.id}`} className="mt-0 space-y-4">
-                <ServicePatientSearch 
-                  key={`${service.id}-${refreshCounter}`}
-                  selectedEvent={selectedEvent} 
-                  serviceId={service.id}
-                  serviceName={service.name}
-                />
-              </TabsContent>
-            ))}
+                <TabsContent value="capture" className="mt-0 space-y-4">
+                  <CaptureDigitally
+                    selectedEvent={selectedEvent}
+                    services={services}
+                    onRegistrationComplete={fetchQueueStats}
+                    onBackToRegistration={() => setActiveTab("registration")}
+                  />
+                </TabsContent>
 
-            <TabsContent value="services" className="mt-0 space-y-4">
-              <ServiceSummary 
-                selectedEvent={selectedEvent} 
-                onStatsUpdate={fetchQueueStats}
-              />
-            </TabsContent>
-          </Tabs>
+                {services.map((service) => (
+                  <TabsContent key={service.id} value={`search-${service.id}`} className="mt-0 space-y-4">
+                    <ServicePatientSearch
+                      key={`${service.id}-${refreshCounter}`}
+                      selectedEvent={selectedEvent}
+                      serviceId={service.id}
+                      serviceName={service.name}
+                    />
+                  </TabsContent>
+                ))}
+
+                <TabsContent value="services" className="mt-0 space-y-4">
+                  <ServiceSummary
+                    selectedEvent={selectedEvent}
+                    onStatsUpdate={fetchQueueStats}
+                  />
+                </TabsContent>
+              </Tabs>
+            </>
+          ) : (
+            <div className="rounded-lg border border-dashed bg-card p-6 text-center">
+              <CalendarDays className="mx-auto mb-3 h-8 w-8 text-primary" />
+              <h2 className="text-lg font-semibold">{eventsLoading ? "Loading open events…" : events.length ? "Select an event to begin" : "No open events available"}</h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                {events.length ? "Use the event and location selector above." : "Create or reopen an event before registering patients."}
+              </p>
+              {!eventsLoading && (
+                <Button variant="outline" className="mt-4" onClick={onOpenEvents}>Go to Events</Button>
+              )}
+            </div>
+          )}
         </div>
       </div>
     </QueueRefreshContext.Provider>

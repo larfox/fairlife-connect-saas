@@ -416,7 +416,8 @@ const CaptureDigitally = ({ selectedEvent, services, onRegistrationComplete, onB
             </CardContent>
           </Card>
 
-          <div className="sticky bottom-3 z-10 flex flex-wrap justify-end gap-2 rounded-lg border bg-card p-3 shadow-lg">
+          <div className="sticky bottom-3 z-10 flex flex-wrap items-center justify-end gap-2 rounded-lg border bg-card p-3 shadow-lg">
+            <p className="mr-auto text-sm text-muted-foreground">Saving to <strong className="text-foreground">{selectedEvent.name}</strong></p>
             <Button type="button" variant="outline" onClick={onBackToRegistration}>Cancel</Button>
             <Button type="submit" disabled={registration.loading}>
               {registration.loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}

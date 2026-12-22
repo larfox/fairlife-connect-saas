@@ -122,15 +122,19 @@ const PatientRegistration = ({ selectedEvent, onRegistrationComplete }: PatientR
             patientGender={patientData.gender}
           />
 
-          <div className="flex justify-end pt-4">
-            <Button 
-              onClick={handleRegisterPatient} 
+          <div className="flex flex-col gap-3 pt-4 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-sm text-muted-foreground">
+              Registering for <strong className="text-foreground">{selectedEvent.name}</strong>
+              {selectedEvent.locations?.name ? ` at ${selectedEvent.locations.name}` : ""}
+            </p>
+            <Button
+              onClick={handleRegisterPatient}
               disabled={loading}
-              className="gap-2"
+              className="shrink-0 gap-2"
             >
               <Calendar className="h-4 w-4" />
-              {loading 
-                ? (isUpdateMode ? "Updating..." : "Registering...") 
+              {loading
+                ? (isUpdateMode ? "Updating..." : "Registering...")
                 : (isUpdateMode ? "Update and Register" : "Register Patient")
               }
             </Button>

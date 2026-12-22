@@ -1,4 +1,6 @@
 # Roadmap
+- [x] Queue Management event/location switcher, prominent active-event banner, and event-safe registration reset
+- [x] Queue switcher and active-event registration tests plus desktop/phone browser verification
 - [x] Capture Digitally menu, card image upload, AI extraction, and editable new/existing patient review
 - [x] Save patient, visit screening, services, private original card, and audit entry without duplicates
 - [x] Card mapping, capture flow, edge-function, real sample reading, and simulated desktop/phone save verification

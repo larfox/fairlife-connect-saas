@@ -245,21 +245,6 @@ const Dashboard = ({ user, selectedEventId, onSignOut }: DashboardProps) => {
   }, []);
 
   const handleViewChange = (view: AppView) => {
-    if (view === "queue" && !selectedEvent) {
-      setCurrentView("dashboard");
-      if (events.length === 0) {
-        toast({
-          title: "No Open Events Available",
-          description: "Please create and open an event first before accessing the queue system.",
-          variant: "destructive",
-        });
-      } else {
-        window.setTimeout(() => {
-          document.getElementById("events-table")?.scrollIntoView({ behavior: "smooth", block: "start" });
-        }, 0);
-      }
-      return;
-    }
     setCurrentView(view);
   };
 
@@ -297,7 +282,9 @@ const Dashboard = ({ user, selectedEventId, onSignOut }: DashboardProps) => {
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-semibold text-primary">{viewTitles[currentView]}</p>
               {currentView === "queue" && selectedEvent && (
-                <p className="truncate text-xs text-muted-foreground">{selectedEvent.name}</p>
+                <p className="truncate text-xs text-muted-foreground">
+                  {selectedEvent.name}{selectedEvent.locations?.name ? ` · ${selectedEvent.locations.name}` : ""}
+                </p>
               )}
             </div>
             <Button variant="outline" size="sm" onClick={onSignOut} className="shrink-0 gap-2">
@@ -343,10 +330,15 @@ const Dashboard = ({ user, selectedEventId, onSignOut }: DashboardProps) => {
     return renderWithShell(<HelpManual />);
   }
 
-  if (currentView === "queue" && selectedEvent) {
+  if (currentView === "queue") {
     return renderWithShell(
       <QueueManagement
+        key={selectedEvent?.id ?? "no-event"}
         selectedEvent={selectedEvent}
+        events={events}
+        eventsLoading={loading}
+        onEventChange={handleEventSelect}
+        onOpenEvents={() => setCurrentView("events")}
         activeTab={activeSubTabs.queue}
         onTabChange={handleSubTabChange}
         onServicesChange={handleQueueServicesChange}
