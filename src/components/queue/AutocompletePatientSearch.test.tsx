@@ -49,10 +49,11 @@ vi.mock("@/integrations/supabase/client", () => ({
   },
 }));
 
-const renderSearch = (onPatientSelect = vi.fn()) => render(
+const renderSearch = (onPatientSelect = vi.fn(), resultsPresentation?: "inline" | "dialog") => render(
   <AutocompletePatientSearch
     selectedEvent={{ id: "event-id", name: "Test Event" }}
     onPatientSelect={onPatientSelect}
+    resultsPresentation={resultsPresentation}
   />,
 );
 
@@ -123,5 +124,50 @@ describe("AutocompletePatientSearch", () => {
     fireEvent.keyDown(screen.getByRole("textbox", { name: "Search patients" }), { key: "Escape" });
     expect(screen.queryByRole("region", { name: "Patient search results" })).not.toBeInTheDocument();
     expect(onPatientSelect).not.toHaveBeenCalled();
+  });
+
+  it("keeps the matches open when the page outside the list is pressed", async () => {
+    searchState.patientCount = 3;
+    renderSearch();
+    enterSearch("John Brown");
+    await screen.findByRole("region", { name: "Patient search results" });
+
+    fireEvent.mouseDown(document.documentElement);
+    fireEvent.mouseDown(document.body);
+
+    expect(screen.getByRole("region", { name: "Patient search results" })).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: /^Select patient John Brown/ })).toHaveLength(3);
+  });
+
+  it("lists every same-name patient in the Choose patient window and selects by patient number", async () => {
+    searchState.patientCount = 3;
+    const onPatientSelect = vi.fn();
+    renderSearch(onPatientSelect, "dialog");
+    enterSearch("John Brown");
+
+    const chooser = await screen.findByRole("dialog", { name: "Choose patient" });
+    expect(chooser).toHaveTextContent('3 patients found for "John Brown"');
+    expect(screen.getAllByRole("button", { name: /^Select patient John Brown/ })).toHaveLength(3);
+    expect(screen.queryByRole("button", { name: "Add" })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Select patient John Brown (P001329)" }));
+
+    expect(onPatientSelect).toHaveBeenCalledWith(expect.objectContaining({ patient_number: "P001329" }));
+    expect(screen.queryByRole("dialog", { name: "Choose patient" })).not.toBeInTheDocument();
+  });
+
+  it("offers to show the matches again after the Choose patient window is closed", async () => {
+    searchState.patientCount = 3;
+    const onPatientSelect = vi.fn();
+    renderSearch(onPatientSelect, "dialog");
+    enterSearch("John Brown");
+    await screen.findByRole("dialog", { name: "Choose patient" });
+
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("dialog", { name: "Choose patient" })).not.toBeInTheDocument();
+    expect(onPatientSelect).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Show matches (3)" }));
+    expect(await screen.findByRole("dialog", { name: "Choose patient" })).toBeInTheDocument();
   });
 });

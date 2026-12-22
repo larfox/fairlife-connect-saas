@@ -83,6 +83,8 @@ const ServicePatientSearch = ({ selectedEvent, serviceId, serviceName }: Service
   // Click outside to close dropdown
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
+      // Pressing the page scroll bar reports the page itself as the target; keep the matches open then.
+      if (event.target === document.documentElement) return;
       if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
         setShowDropdown(false);
         setHighlightedIndex(-1);
@@ -564,7 +566,7 @@ const ServicePatientSearch = ({ selectedEvent, serviceId, serviceName }: Service
 
             {/* Search Results Dropdown */}
             {showDropdown && (
-              <div className="absolute top-full left-0 right-0 z-50 mt-1 max-h-96 overflow-y-auto bg-background border rounded-lg shadow-lg">
+              <div className="absolute top-full left-0 right-0 z-50 mt-1 max-h-[min(24rem,60dvh)] overflow-y-auto overscroll-contain bg-background border rounded-lg shadow-lg">
                 {loading ? (
                   <div className="p-4 text-center text-muted-foreground">
                     Searching...

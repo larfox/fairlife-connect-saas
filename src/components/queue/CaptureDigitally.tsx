@@ -70,6 +70,7 @@ const CaptureDigitally = ({ selectedEvent, services, onRegistrationComplete, onB
   const [savedResult, setSavedResult] = useState<CaptureSaveResult | null>(null);
   const [viewSavedPatient, setViewSavedPatient] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const existingSearchRef = useRef<HTMLDivElement>(null);
   const { toast } = useToast();
   const registration = usePatientRegistration(selectedEvent, onRegistrationComplete);
   const { data: parishes = [] } = useQuery({
@@ -90,6 +91,13 @@ const CaptureDigitally = ({ selectedEvent, services, onRegistrationComplete, onB
     setPreviewUrl(url);
     return () => URL.revokeObjectURL(url);
   }, [cardFile]);
+
+  // Bring the patient search to the top of the screen instead of leaving it under the card picture.
+  useEffect(() => {
+    if (patientKind === "existing" && !existingPatient) {
+      existingSearchRef.current?.scrollIntoView?.({ block: "start" });
+    }
+  }, [patientKind, existingPatient]);
 
   const clearReview = () => {
     setExtraction(null);
@@ -390,7 +398,9 @@ const CaptureDigitally = ({ selectedEvent, services, onRegistrationComplete, onB
               </Label>
             </RadioGroup>
             {patientKind === "existing" && !existingPatient && (
-              <AutocompletePatientSearch onPatientSelect={selectExistingPatient} selectedEvent={selectedEvent} />
+              <div ref={existingSearchRef} className="scroll-mt-16">
+                <AutocompletePatientSearch onPatientSelect={selectExistingPatient} selectedEvent={selectedEvent} resultsPresentation="dialog" />
+              </div>
             )}
             {existingPatient && (
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-muted p-3">

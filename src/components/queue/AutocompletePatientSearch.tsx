@@ -9,10 +9,13 @@ import { useToast } from "@/hooks/use-toast";
 import PatientDetailsModal from "./PatientDetailsModalWithPermissions";
 import { PatientEditModal } from "./PatientEditModal";
 import { patientMatchesSearch, patientNameSearchVariants } from "@/lib/patientSearch";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 interface AutocompletePatientSearchProps {
   selectedEvent: any;
   onPatientSelect?: (patient: PatientRecord) => void;
+  /** "dialog" shows matches in a window over the page, so they never depend on page scrolling. */
+  resultsPresentation?: "inline" | "dialog";
 }
 
 interface PatientRecord {
@@ -40,7 +43,8 @@ interface PatientRecord {
   }[];
 }
 
-const AutocompletePatientSearch = ({ selectedEvent, onPatientSelect }: AutocompletePatientSearchProps) => {
+const AutocompletePatientSearch = ({ selectedEvent, onPatientSelect, resultsPresentation = "inline" }: AutocompletePatientSearchProps) => {
+  const inDialog = resultsPresentation === "dialog";
   const [searchTerm, setSearchTerm] = useState("");
   const [searchResults, setSearchResults] = useState<PatientRecord[]>([]);
   const [showDropdown, setShowDropdown] = useState(false);
@@ -53,6 +57,7 @@ const AutocompletePatientSearch = ({ selectedEvent, onPatientSelect }: Autocompl
   const inputRef = useRef<HTMLInputElement>(null);
   const selectedSearchTermRef = useRef("");
   const resultRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const dialogListRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (showDropdown && highlightedIndex >= 0) {
@@ -76,19 +81,6 @@ const AutocompletePatientSearch = ({ selectedEvent, onPatientSelect }: Autocompl
 
     return () => clearTimeout(timeoutId);
   }, [searchTerm]);
-
-  // Handle clicks outside to close dropdown
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
-        setShowDropdown(false);
-        setHighlightedIndex(-1);
-      }
-    };
-
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
 
   const handleSearch = async () => {
     if (!searchTerm.trim() || searchTerm.trim().length < 2) {
@@ -262,49 +254,7 @@ const AutocompletePatientSearch = ({ selectedEvent, onPatientSelect }: Autocompl
     }
   };
 
-  return (
-    <div className="space-y-6">
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Search className="h-5 w-5" />
-            Search & Recall Patient
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="relative" ref={dropdownRef}>
-            <div className="flex gap-2">
-              <div className="relative flex-1">
-                <Input
-                  ref={inputRef}
-                  aria-label="Search patients"
-                  placeholder="Type patient name, number, phone, or email (min 2 characters)..."
-                  value={searchTerm}
-                  onChange={(e) => {
-                    selectedSearchTermRef.current = "";
-                    setSearchTerm(e.target.value);
-                  }}
-                  onKeyDown={handleKeyDown}
-                  onFocus={() => {
-                    if (searchResults.length > 0) {
-                      setShowDropdown(true);
-                    }
-                  }}
-                  className="pr-10"
-                />
-                <ChevronDown className="absolute right-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              </div>
-            </div>
-
-            {/* Dropdown Results */}
-            {showDropdown && searchResults.length > 0 && (
-              <div
-                role="region"
-                aria-label="Patient search results"
-                tabIndex={0}
-                className="mt-2 max-h-[min(24rem,60dvh)] overflow-y-auto rounded-md border bg-card shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                {searchResults.map((patient, index) => {
+  const resultRows = searchResults.map((patient, index) => {
                   const currentEventVisit = patient.patient_visits.find(
                     visit => visit.event?.name === selectedEvent.name
                   );
@@ -368,7 +318,7 @@ const AutocompletePatientSearch = ({ selectedEvent, onPatientSelect }: Autocompl
                         <div className="flex flex-wrap gap-2">
                           <Button
                             type="button"
-                            size="sm"
+                            size={inDialog ? "default" : "sm"}
                             aria-label={`Select patient ${patient.first_name} ${patient.last_name} (${patient.patient_number})`}
                             onClick={(e) => {
                               e.stopPropagation();
@@ -377,6 +327,7 @@ const AutocompletePatientSearch = ({ selectedEvent, onPatientSelect }: Autocompl
                           >
                             Select patient
                           </Button>
+                          {!inDialog && (<>
                           <Button 
                             size="sm" 
                             variant="outline"
@@ -403,7 +354,8 @@ const AutocompletePatientSearch = ({ selectedEvent, onPatientSelect }: Autocompl
                             <Edit className="h-3 w-3" />
                             Edit
                           </Button>
-                          {!currentEventVisit && (
+                          </>)}
+                          {!inDialog && !currentEventVisit && (
                             <Button 
                               size="sm"
                               onClick={(e) => {
@@ -421,8 +373,58 @@ const AutocompletePatientSearch = ({ selectedEvent, onPatientSelect }: Autocompl
                       </div>
                     </div>
                   );
-                })}
+  });
+
+  return (
+    <div className="space-y-6">
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Search className="h-5 w-5" />
+            Search & Recall Patient
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="relative" ref={dropdownRef}>
+            <div className="flex gap-2">
+              <div className="relative flex-1">
+                <Input
+                  ref={inputRef}
+                  aria-label="Search patients"
+                  placeholder="Type patient name, number, phone, or email (min 2 characters)..."
+                  value={searchTerm}
+                  onChange={(e) => {
+                    selectedSearchTermRef.current = "";
+                    setSearchTerm(e.target.value);
+                  }}
+                  onKeyDown={handleKeyDown}
+                  onFocus={() => {
+                    if (!inDialog && searchResults.length > 0) {
+                      setShowDropdown(true);
+                    }
+                  }}
+                  className="pr-10"
+                />
+                <ChevronDown className="absolute right-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               </div>
+            </div>
+
+            {/* Dropdown Results */}
+            {!inDialog && showDropdown && searchResults.length > 0 && (
+              <div
+                role="region"
+                aria-label="Patient search results"
+                tabIndex={0}
+                className="mt-2 max-h-[min(24rem,60dvh)] overflow-y-auto rounded-md border bg-card shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                {resultRows}
+              </div>
+            )}
+
+            {inDialog && !showDropdown && searchResults.length > 0 && (
+              <Button type="button" variant="outline" className="mt-2" onClick={() => setShowDropdown(true)}>
+                Show matches ({searchResults.length})
+              </Button>
             )}
 
             {/* Loading state */}
@@ -441,6 +443,55 @@ const AutocompletePatientSearch = ({ selectedEvent, onPatientSelect }: Autocompl
           </div>
         </CardContent>
       </Card>
+
+      {inDialog && (
+        <Dialog
+          open={showDropdown && searchResults.length > 0}
+          onOpenChange={(open) => {
+            if (!open) {
+              setShowDropdown(false);
+              setHighlightedIndex(-1);
+            }
+          }}
+        >
+          <DialogContent
+            className="flex max-h-[85dvh] max-w-2xl flex-col gap-3 overflow-hidden p-4 sm:p-6"
+            onOpenAutoFocus={(event) => {
+              // On touch screens, focus the list so the on-screen keyboard does not cover the matches.
+              if (window.matchMedia?.("(pointer: coarse)").matches) {
+                event.preventDefault();
+                dialogListRef.current?.focus();
+              }
+            }}
+          >
+            <DialogHeader>
+              <DialogTitle>Choose patient</DialogTitle>
+              <DialogDescription>
+                {searchResults.length} {searchResults.length === 1 ? "patient" : "patients"} found for "{searchTerm.trim()}". Check the patient number, then press Select patient.
+              </DialogDescription>
+            </DialogHeader>
+            <Input
+              aria-label="Search patients"
+              placeholder="Refine the name, number, phone, or email..."
+              value={searchTerm}
+              onChange={(e) => {
+                selectedSearchTermRef.current = "";
+                setSearchTerm(e.target.value);
+              }}
+              onKeyDown={handleKeyDown}
+            />
+            <div
+              ref={dialogListRef}
+              role="region"
+              aria-label="Patient search results"
+              tabIndex={0}
+              className="min-h-0 flex-1 overflow-y-auto overscroll-contain rounded-md border bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {resultRows}
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
 
       {selectedPatient && (
         <PatientDetailsModal 
