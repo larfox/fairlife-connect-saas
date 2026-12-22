@@ -20,6 +20,7 @@ import PapSmearTab from "./PapSmearTab";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { format } from "date-fns";
+import OriginalCardDialog from "./OriginalCardDialog";
 
 interface Patient {
   id: string;
@@ -40,6 +41,7 @@ interface PatientVisit {
   status: string;
   queue_number: number;
   basic_screening_completed: boolean;
+  card_image_path?: string | null;
   event: {
     id: string;
     name: string;
@@ -197,6 +199,7 @@ const PatientHistoryModal = ({ isOpen, onClose, patientVisit }: PatientHistoryMo
             </span>
           </DialogTitle>
         </DialogHeader>
+        {patientVisit.card_image_path && <OriginalCardDialog cardImagePath={patientVisit.card_image_path} />}
 
         <div className="space-y-6">
           {/* Patient & Visit Overview */}

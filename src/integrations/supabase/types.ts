@@ -874,6 +874,7 @@ export type Database = {
       patient_visits: {
         Row: {
           basic_screening_completed: boolean | null
+          card_image_path: string | null
           created_at: string
           event_id: string
           id: string
@@ -886,6 +887,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           basic_screening_completed?: boolean | null
+          card_image_path?: string | null
           created_at?: string
           event_id: string
           id?: string
@@ -897,6 +899,7 @@ export type Database = {
         }
         Update: {
           basic_screening_completed?: boolean | null
+          card_image_path?: string | null
           created_at?: string
           event_id?: string
           id?: string

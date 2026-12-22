@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { useUser } from "@/contexts/UserContext";
 import PatientRegistration from "./PatientRegistration";
+import CaptureDigitally from "./CaptureDigitally";
 import { ServiceSummary } from "./ServiceSummary";
 import ServicePatientSearch from "./ServicePatientSearch";
 import { QueueRefreshContext } from "@/hooks/useQueueRefresh";
@@ -229,6 +230,15 @@ const QueueManagement = ({ selectedEvent, activeTab: controlledActiveTab, onTabC
               <PatientRegistration 
                 selectedEvent={selectedEvent} 
                 onRegistrationComplete={fetchQueueStats}
+              />
+            </TabsContent>
+
+            <TabsContent value="capture" className="mt-0 space-y-4">
+              <CaptureDigitally
+                selectedEvent={selectedEvent}
+                services={services}
+                onRegistrationComplete={fetchQueueStats}
+                onBackToRegistration={() => setActiveTab("registration")}
               />
             </TabsContent>
 

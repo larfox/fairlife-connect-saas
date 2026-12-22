@@ -91,6 +91,7 @@ const AutocompletePatientSearch = ({ selectedEvent, onPatientSelect }: Autocompl
           *,
           patient_visits (
             id,
+            event_id,
             queue_number,
             visit_date,
             status,

@@ -55,14 +55,14 @@ export const ServiceSelectionForm = ({ services, selectedServices, onServiceTogg
               />
               <Label htmlFor={service.id} className={`flex-1 ${isRequired ? 'cursor-default' : 'cursor-pointer'}`}>
                 <div>
-                  <p className="font-medium flex items-center gap-2">
+                  <div className="font-medium flex items-center gap-2">
                     {service.name}
                     {isRequired && (
                       <Badge variant="secondary" className="text-xs">
                         Required
                       </Badge>
                     )}
-                  </p>
+                  </div>
                   {service.description && (
                     <p className="text-sm text-muted-foreground">{service.description}</p>
                   )}

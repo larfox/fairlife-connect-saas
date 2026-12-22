@@ -73,6 +73,8 @@ describe("AppSidebar", () => {
       queueServices: [{ id: "kyn", name: "Know Your Numbers" }],
     });
 
+    fireEvent.click(screen.getByRole("button", { name: "Capture Digitally" }));
+    expect(onSubTabChange).toHaveBeenCalledWith("capture");
     fireEvent.click(screen.getByRole("button", { name: "Know Your Numbers" }));
     expect(onSubTabChange).toHaveBeenCalledWith("search-kyn");
     expect(screen.getByRole("button", { name: "Service Queues" })).toBeVisible();

@@ -2,3 +2,4 @@
 - The service worker is registered only from `src/lib/offline/registerSW.ts` (vite-plugin-pwa, guarded against dev/preview hosts). Why: stale workers must never break the Lovable preview.
 - Signed-in navigation stays in `Dashboard.tsx` with `AppSidebar.tsx`; section tab state is lifted to the shell so the left menu remains visible across views. Why: main sections and their subsections share one navigation without changing the existing state-based screens.
 - `DensityProvider` scopes compact card and table defaults to the signed-in shell. Why: denser workspace screens must not alter the public welcome page.
+- Patient-card AI extraction stays in an authenticated edge function; original images use the private `patient-cards` bucket and reviewed drafts never save automatically. Why: card images contain clinical and identity data and handwriting needs staff confirmation.

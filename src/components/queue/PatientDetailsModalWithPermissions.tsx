@@ -30,6 +30,7 @@ import ECGTab from "../patient/ECGTab";
 import OpticianTab from "../patient/OpticianTab";
 import DentalTab from "../patient/DentalTab";
 import BackToSchoolTab from "../patient/BackToSchoolTab";
+import OriginalCardDialog from "../patient/OriginalCardDialog";
 
 interface PatientDetailsModalProps {
   patient: any;
@@ -405,6 +406,7 @@ const PatientDetailsModalWithPermissions = ({ patient, eventId, isOpen, onClose 
               <User className="h-5 w-5" />
               {patient.first_name} {patient.last_name}
             </DialogTitle>
+            {currentVisit?.card_image_path && <OriginalCardDialog cardImagePath={currentVisit.card_image_path} />}
             {user && currentUserName && (
               <div className="flex items-center gap-2 bg-muted px-3 py-1 rounded text-sm">
                 <User className="h-3 w-3" />

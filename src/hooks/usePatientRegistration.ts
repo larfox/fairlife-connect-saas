@@ -2,8 +2,10 @@ import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { logAudit } from "@/lib/audit";
+import { mergeConditionLists, mergeNonBlank, type ScreeningDraft } from "@/lib/cardCapture";
+import { saveCapturedRegistration, type CaptureSaveResult } from "@/lib/captureRegistration";
 
-interface PatientData {
+export interface PatientData {
   first_name: string;
   last_name: string;
   date_of_birth: string;
@@ -637,6 +639,69 @@ export const usePatientRegistration = (selectedEvent: any, onRegistrationComplet
     }
   };
 
+  const applyCapturedCard = (
+    patch: Partial<PatientData>,
+    serviceIds: string[],
+    location: { parish_id?: string; town_id?: string },
+  ) => {
+    setPatientData((previous) => {
+      const merged = mergeNonBlank(previous, patch);
+      if (isUpdateMode && patch.medical_conditions) {
+        merged.medical_conditions = mergeConditionLists(previous.medical_conditions, patch.medical_conditions);
+      }
+      return {
+        ...merged,
+        parish_id: location.parish_id || merged.parish_id,
+        town_id: location.town_id || merged.town_id,
+      };
+    });
+    setSelectedServices((previous) => [...new Set([knowYourNumbersServiceId, ...previous, ...serviceIds].filter(Boolean))]);
+  };
+
+  const resetCaptureForm = () => {
+    setPatientData(initialPatientData);
+    setSelectedServices([knowYourNumbersServiceId].filter(Boolean));
+    setIsUpdateMode(false);
+    setExistingPatientId("");
+    setDuplicatePatient(null);
+  };
+
+  const saveCapturedCard = async (options: {
+    existingPatient: any | null;
+    screening: ScreeningDraft;
+    cardFile: File;
+  }): Promise<CaptureSaveResult | null> => {
+    setLoading(true);
+    try {
+      const result = await saveCapturedRegistration({
+        selectedEvent,
+        patientData,
+        selectedServices,
+        knowYourNumbersServiceId,
+        ...options,
+      });
+      toast({
+        title: result.imageSaved ? "Card registration saved" : "Registration saved; card not attached",
+        description: result.imageSaved
+          ? `Queue number ${result.queueNumber}. The original card is privately attached to this visit.`
+          : `Queue number ${result.queueNumber}. The details were saved, but the original image could not be attached. You can retry with this existing patient.`,
+        variant: result.imageSaved ? "default" : "destructive",
+      });
+      resetCaptureForm();
+      onRegistrationComplete();
+      return result;
+    } catch (error) {
+      toast({
+        title: "Card registration not saved",
+        description: error instanceof Error ? error.message : "Please review the details and try again.",
+        variant: "destructive",
+      });
+      return null;
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return {
     patientData,
     selectedServices,
@@ -651,6 +716,9 @@ export const usePatientRegistration = (selectedEvent: any, onRegistrationComplet
     handleUpdateExistingPatient,
     handleContinueRegistration,
     setShowDuplicateDialog,
-    populateFromExistingPatient
+    populateFromExistingPatient,
+    applyCapturedCard,
+    resetCaptureForm,
+    saveCapturedCard
   };
 };

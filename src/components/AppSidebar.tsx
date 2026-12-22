@@ -122,6 +122,7 @@ const AppSidebar = ({
     if (view === "queue" && selectedEventName) {
       return [
         { id: "registration", label: "Registration" },
+        { id: "capture", label: "Capture Digitally" },
         ...queueServices.map((service) => ({ id: `search-${service.id}`, label: service.name })),
         { id: "services", label: "Service Queues" },
       ];

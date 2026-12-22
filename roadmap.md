@@ -1,4 +1,7 @@
 # Roadmap
+- [x] Capture Digitally menu, card image upload, AI extraction, and editable new/existing patient review
+- [x] Save patient, visit screening, services, private original card, and audit entry without duplicates
+- [x] Card mapping, capture flow, edge-function, real sample reading, and simulated desktop/phone save verification
 - [x] Document Signing menu, protected records, signature Retry/Accept flow, audit logging, and offline replay
 - [x] Document Signing automated tests for validation, Retry/Accept, saved/typed names, navigation, and offline replay
 - [x] Document Signing desktop/phone browser flow with simulated sign-in and data; no live records changed
